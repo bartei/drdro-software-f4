@@ -97,7 +97,6 @@ class AxisDispatcher(SavingDispatcher):
         # Bindings
         self.offset_provider.bind(currentOffset=self._update_position)
         self.formats.bind(factor=self._update_position)
-        self.formats.bind(factor=self._set_sync_ratio)
         self.board.bind(update_tick=self._on_update_tick)
         self.board.bind(connected=self._init_connection)
         self.bind(syncRatioNum=self._set_sync_ratio)
@@ -146,7 +145,7 @@ class AxisDispatcher(SavingDispatcher):
         primary_idx = self._transform.primary_input
         if primary_idx < len(self.inputs):
             self.syncEnable = bool(int(self.board.cached('scales.sync', primary_idx) or 0))
-        self._set_sync_ratio()
+        # Read only. The ratio is pushed when the operator edits it or enables sync.
 
     # ── Tick / position update ───────────────────────────────────────
 
