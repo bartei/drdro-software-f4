@@ -87,6 +87,7 @@ class AxisDispatcher(SavingDispatcher):
         self.offset_provider = offset_provider
         self.inputs = inputs
         self._transform = transform or AxisTransform.identity(0)
+        self._holding_ratio = False
 
         super().__init__(**kv)
 
@@ -270,8 +271,20 @@ class AxisDispatcher(SavingDispatcher):
 
     # ── Sync ratio ───────────────────────────────────────────────────
 
+    def set_sync_ratio(self, num: int, den: int):
+        """Change both halves of the ratio and push the result once."""
+        old = (self.syncRatioNum, self.syncRatioDen)
+        self._holding_ratio = True
+        try:
+            self.syncRatioNum = num
+            self.syncRatioDen = den
+        finally:
+            self._holding_ratio = False
+        if (num, den) != old:
+            self._set_sync_ratio()
+
     def _set_sync_ratio(self, *args, **kv):
-        if not self.board.connected:
+        if self._holding_ratio or not self.board.connected:
             return
 
         if self.syncRatioDen == 0:
@@ -330,9 +343,9 @@ class AxisDispatcher(SavingDispatcher):
                     return
 
         self.syncEnable = not self.syncEnable
-        self.board.write('scales.sync', int(self.syncEnable), primary_idx)
         if self.syncEnable:
-            self._set_sync_ratio()
+            self._set_sync_ratio()      # ratio first: never engage on a stale one
+        self.board.write('scales.sync', int(self.syncEnable), primary_idx)
 
     # ── Position set / zero ──────────────────────────────────────────
 
