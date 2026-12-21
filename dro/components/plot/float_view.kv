@@ -40,3 +40,12 @@
         halign: "center"
         text: scene_canvas.progress_label
         on_release: scene_canvas.toggle_completed()
+
+    Button:
+        id: new_part
+        size_hint: None, None
+        size: 200, 76
+        pos: root.right - self.width - 10, mark_point.y - self.height - 10
+        disabled: not scene_canvas.points
+        text: "New part"
+        on_release: scene_canvas.new_part()

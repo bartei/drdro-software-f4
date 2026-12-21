@@ -1,9 +1,17 @@
 """Marking points done on the Plot screen."""
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
 from dro.dispatchers import saving_dispatcher
+from dro.dispatchers.circle_pattern import CirclePatternDispatcher
+
+
+@pytest.fixture
+def circle(tmp_path, monkeypatch):
+    monkeypatch.setattr(saving_dispatcher, "SETTINGS_FOLDER", tmp_path)
+    return CirclePatternDispatcher(origin_x=3, origin_y=-2, diameter=10, holes_count=4)
 
 
 def test_marks_are_explicit_reversible_and_do_not_advance():
@@ -39,3 +47,51 @@ def test_new_geometry_or_plane_clears_marks(tmp_path, monkeypatch):
     scene.completed = {0: True}
     FloatView._apply_plane(view)
     assert not scene.completed
+
+
+def _new_part_scene(points, completed, selected):
+    # A Mock app records any board, axis (datum/offset) or format access.
+    return SimpleNamespace(points=points, completed=completed, selected_point=selected,
+                           zoom=2.5, tool_x=1.0, tool_y=-4.0, app=Mock())
+
+
+def test_new_part_repeats_an_identical_part(circle):
+    from dro.components.plot.scene import Scene
+
+    circle.holes_count = 6
+    circle.recalculate()
+    points = list(circle.points)
+    geometry = (circle.origin_x, circle.origin_y, circle.diameter, circle.holes_count)
+    scene = _new_part_scene(points, {}, 0)
+    for _part in range(2):
+        for i in range(6):
+            scene.selected_point = i
+            Scene.toggle_completed(scene)
+        assert len(scene.completed) == 6
+        Scene.new_part(scene)
+        assert scene.completed == {} and scene.selected_point == 0
+    assert scene.points == points == circle.points
+    assert (circle.origin_x, circle.origin_y, circle.diameter, circle.holes_count) == geometry
+
+
+def test_new_part_clears_partial_marks_and_changes_nothing_else():
+    from dro.components.plot.scene import Scene
+
+    points = [(i, 0) for i in range(6)]
+    scene = _new_part_scene(points, {0: True, 1: True, 3: True}, 4)
+    before = dict(vars(scene))
+    Scene.new_part(scene)
+    assert vars(scene) == {**before, "completed": {}, "selected_point": 0}
+    assert scene.points is points
+    assert scene.app.mock_calls == []  # no board command, no datum or offset change
+
+
+def test_new_part_on_empty_pattern_does_nothing():
+    from dro.components.plot.scene import Scene
+
+    scene = _new_part_scene([], {}, 0)
+    before = dict(vars(scene))
+    Scene.new_part(scene)
+    Scene.new_part(scene)
+    assert vars(scene) == before
+    assert scene.app.mock_calls == []

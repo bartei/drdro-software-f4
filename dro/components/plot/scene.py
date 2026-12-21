@@ -75,6 +75,13 @@ class Scene(FloatLayout, StencilView):
         else:
             self.completed[i] = True
 
+    def new_part(self):
+        """Operator starts the same pattern again: forget marks, go to point one."""
+        if not self.points:
+            return
+        self.completed = {}
+        self.selected_point = 0
+
     def _update_static(self, *args):
         self.scaled_points = [
             [
