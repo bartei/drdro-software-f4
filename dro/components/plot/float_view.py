@@ -103,6 +103,8 @@ class FloatView(FloatLayout):
         # Clamp to valid range in case axes were removed
         h = min(h, len(axes) - 1) if axes else 0
         v = min(v, len(axes) - 1) if axes else 0
+        if (h, v) != (self.plane_h_index, self.plane_v_index):
+            self.scene_canvas.completed = {}
         self.plane_h_index = h
         self.plane_v_index = v
         self.plane_h_label = axes[h].axis_name if h < len(axes) else "?"
@@ -112,6 +114,7 @@ class FloatView(FloatLayout):
     def update_active_points(self, *args):
         if self.scene_canvas is not None:
             self.scene_canvas.selected_point = 0
+            self.scene_canvas.completed = {}
         if self.active_pattern == "circle":
             self.active_points = self.circle_pattern.points
         elif self.active_pattern == "line":
