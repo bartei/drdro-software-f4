@@ -88,6 +88,8 @@ class AxisDispatcher(SavingDispatcher):
         self.inputs = inputs
         self._transform = transform or AxisTransform.identity(0)
         self._holding_ratio = False
+        self._expected_sync = None      # commanded, not yet seen in sta
+        self._sync_wait = 0
 
         super().__init__(**kv)
 
@@ -144,6 +146,7 @@ class AxisDispatcher(SavingDispatcher):
     # ── Connection ───────────────────────────────────────────────────
 
     def _init_connection(self, *args, **kv):
+        self._expected_sync = None
         primary_idx = self._transform.primary_input
         if primary_idx < len(self.inputs):
             self.syncEnable = bool(int(self.board.cached('scales.sync', primary_idx) or 0))
@@ -162,7 +165,22 @@ class AxisDispatcher(SavingDispatcher):
         return inp.encoder_ppr * inp.gear_ratio_num / den
 
     def _on_update_tick(self, *args, **kv):
+        self._reconcile_sync()
         self._update_position()
+
+    def _reconcile_sync(self):
+        """Show the board's sync flag, ignoring replies older than our own command."""
+        flags = self.board.fast_data_values.get("scaleSync")
+        idx = self._transform.primary_input
+        if not self.board.connected or flags is None or idx >= len(flags):
+            return
+        board_sync = bool(flags[idx])
+        if self._expected_sync is not None:
+            self._sync_wait += 1
+            if board_sync != self._expected_sync and self._sync_wait <= 30:
+                return
+            self._expected_sync = None
+        self.syncEnable = board_sync
 
     def _raw_axis_value(self) -> float:
         """Current axis value before axis-level offset (in ratio-units)."""
@@ -343,6 +361,8 @@ class AxisDispatcher(SavingDispatcher):
                     return
 
         self.syncEnable = not self.syncEnable
+        self._expected_sync = self.syncEnable
+        self._sync_wait = 0
         if self.syncEnable:
             self._set_sync_ratio()      # ratio first: never engage on a stale one
         self.board.write('scales.sync', int(self.syncEnable), primary_idx)
