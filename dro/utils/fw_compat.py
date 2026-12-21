@@ -10,8 +10,8 @@ introduced in a newer firmware release.
 """
 import re
 
-# v0.6.0: per-scale encoder input filter (`scales.filt`).
-COMPANION_FW_VERSION = "v0.6.0"
+# v0.7.1: `scales.speed` in true steps/s (earlier firmware reports 2.5x high).
+COMPANION_FW_VERSION = "v0.7.1"
 
 # Accepts releases ("v0.6.0"), prereleases ("v0.6.0-beta.1") and git-describe dev builds
 # ("v0.5.2-3-g1234abc[-dirty]"); the describe suffix does not affect ordering.

@@ -70,7 +70,6 @@ class _Input:
     scaled_value = 0.0
     ratioNum = 1
     ratioDen = 1
-    stepsPerMM = 1000
     steps_per_second = 0.0
 
 
