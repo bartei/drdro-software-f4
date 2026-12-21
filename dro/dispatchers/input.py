@@ -3,7 +3,7 @@ InputDispatcher — raw encoder input layer.
 
 Each InputDispatcher tracks a single hardware encoder, accumulates position
 deltas, and exposes a scaled_value (position * ratio) for consumption by
-AxisDispatchers.  It owns ratioNum/ratioDen/stepsPerMM but has no knowledge
+AxisDispatchers.  It owns ratioNum/ratioDen but has no knowledge
 of offsets, formatting, or sync ratios — those live in AxisDispatcher.
 
 Reads come from the board's `fast_data_values` (mapped from the `sta` reply). The
@@ -33,7 +33,6 @@ class InputDispatcher(SavingDispatcher):
     inputIndex = NumericProperty(0)
     ratioNum = NumericProperty(1)
     ratioDen = NumericProperty(1)
-    stepsPerMM = NumericProperty(1000)
     spindleMode = BooleanProperty(False)
     encoder_ppr = NumericProperty(1000)
     gear_ratio_num = NumericProperty(1)

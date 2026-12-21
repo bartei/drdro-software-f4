@@ -235,9 +235,10 @@ class AxisDispatcher(SavingDispatcher):
             spr = self._steps_per_revolution()
             return (sps / spr) * 60 if spr != 0 else 0
         else:
-            if inp.stepsPerMM == 0:
+            if inp.ratioDen == 0:
                 return 0
-            mm_per_sec = sps / inp.stepsPerMM
+            # Same mm-per-count ratio that scales position, so the two cannot disagree.
+            mm_per_sec = sps * inp.ratioNum / inp.ratioDen
             if self.formats.current_format == "MM":
                 unit = self.formats.metric_speed_unit
                 if unit == "mm/rev":
