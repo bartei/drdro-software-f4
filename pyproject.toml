@@ -10,14 +10,14 @@ license = "GPL-3.0-or-later"
 readme = "README.md"
 dependencies = [
     "cachetools>=5.5.0",
-    "certifi>=2024.0.0",
+    "certifi>=2026.10.18",
     "keke>=0.1.4",
     "kivy>=2.3.0",
     "pyserial>=3.5",
     "pydantic>=2.10.3",
     "pyyaml>=6.0.2",
     "nmcli>=1.5.0",
-    "aiohttp>=3.9.0",
+    "aiohttp>=3.14.4",
 ]
 
 [dependency-groups]

@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.8.0-beta.4 (2026-12-21)
+
+### Bug Fixes
+
+- **deps**: Bump vulnerable dependencies
+  ([`fd4cbea`](https://github.com/bartei/drdro-software-f4/commit/fd4cbeadd2ff3eeb22d9813643aee6476632df59))
+
+
 ## v1.8.1 (2026-12-21)
 
 ### Bug Fixes
