@@ -291,7 +291,9 @@ class AxisDispatcher(SavingDispatcher):
             else:
                 scale_ratio = Fraction(inp.ratioNum, inp.ratioDen) * self.formats.factor
 
-            if self.servo.elsMode:
+            # Spindle feeds are mm per revolution whatever the display unit, so the
+            # factor must stay out of both sides. A linear axis applies it to both.
+            if self.servo.elsMode and not self.spindleMode:
                 servo_ratio = Fraction(self.servo.ratioNum, self.servo.ratioDen) * self.formats.factor
             else:
                 servo_ratio = Fraction(self.servo.ratioNum, self.servo.ratioDen)
