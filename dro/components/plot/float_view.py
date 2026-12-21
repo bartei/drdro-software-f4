@@ -5,6 +5,7 @@ import math
 
 from kivy.properties import BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
 
+from dro.components.plot import position_mm
 from dro.dispatchers.circle_pattern import CirclePatternDispatcher
 from dro.dispatchers.line_pattern import LinePatternDispatcher
 from dro.dispatchers.rect_pattern import RectPatternDispatcher
@@ -59,11 +60,15 @@ class FloatView(FloatLayout):
         axes = self.app.axes
         h = int(self.plane_h_index)
         v = int(self.plane_v_index)
-        self.tool_x = axes[h].scaledPosition if h < len(axes) else 0.0
-        self.tool_y = axes[v].scaledPosition if v < len(axes) else 0.0
-        self.tool_z = axes[2].scaledPosition if len(axes) > 2 else 0.0
+        if (h == v or not (0 <= h < len(axes) and 0 <= v < len(axes))
+                or axes[h].spindleMode or axes[v].spindleMode):
+            self.at_position = False
+            return
+        self.tool_x = position_mm(axes[h])
+        self.tool_y = position_mm(axes[v])
+        self.tool_z = position_mm(axes[2]) if len(axes) > 2 and not axes[2].spindleMode else 0.0
 
-        if self.active_points and self.scene_canvas:
+        if self.app.board.connected and self.active_points and self.scene_canvas:
             idx = self.scene_canvas.selected_point
             if 0 <= idx < len(self.active_points):
                 pt = self.active_points[idx]
