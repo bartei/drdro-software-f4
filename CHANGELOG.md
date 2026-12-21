@@ -10,6 +10,17 @@
   ([`fd4cbea`](https://github.com/bartei/drdro-software-f4/commit/fd4cbeadd2ff3eeb22d9813643aee6476632df59))
 
 
+## v1.8.1 (2026-12-21)
+
+### Bug Fixes
+
+- **speed**: Derive linear speed from the scale ratio
+  ([`e12534c`](https://github.com/bartei/drdro-software-f4/commit/e12534c133f722b91cc4564a4de032b6e87eb3e7))
+
+
+## v1.8.0 (2026-10-05)
+
+
 ## v1.8.0-beta.3 (2026-08-30)
 
 ### Bug Fixes
