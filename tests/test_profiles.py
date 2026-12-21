@@ -157,6 +157,22 @@ def test_restore_board_settings_only_writes_diffs(tmp_path):
     assert board.connection.saves == 1
 
 
+def test_apply_and_restore_never_write_mode_or_sync(tmp_path):
+    mgr, board = _manager(tmp_path)
+    motion = {"servo.mode": 2, "scales.sync": [1, 0, 0, 0]}
+    path = asyncio.run(mgr.save_profile("moving"))
+    data = yaml.safe_load(path.read_text())
+    data["board"].update(motion)
+    path.write_text(yaml.dump(data))
+
+    asyncio.run(mgr.apply_profile(path, backup=False))
+    assert asyncio.run(mgr.restore_board_settings(motion)) == 0
+
+    written = {s[0] for s in board.connection.sets}
+    assert "servo.max" in written
+    assert not written & {"servo.mode", "scales.sync"}
+
+
 def test_delete_profile(tmp_path):
     mgr, _ = _manager(tmp_path)
     path = asyncio.run(mgr.save_profile("gone"))
