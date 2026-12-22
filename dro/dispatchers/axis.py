@@ -25,6 +25,7 @@ from kivy.properties import (
 
 from dro.dispatchers.axis_transform import AxisTransform
 from dro.dispatchers.saving_dispatcher import SavingDispatcher
+from dro.utils.speed_text import format_speed
 
 log = Logger.getChild(__name__)
 
@@ -223,7 +224,7 @@ class AxisDispatcher(SavingDispatcher):
                 su = ""
             else:
                 fp = self.formats.position_format.format(self.scaledPosition)
-                fs = self.formats.speed_format.format(self.speed)
+                fs = format_speed(self.formats.speed_format, self.speed)
                 pu = "mm" if self.formats.current_format == "MM" else "in"
                 su = ""
             if fp != self.formattedPosition:

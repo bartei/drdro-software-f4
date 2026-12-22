@@ -15,8 +15,10 @@ Decimal places for position values in millimeter mode.
 
 Metric Speed Digits
 ^^^^^^^^^^^^^^^^^^^
-Decimal places for speed values in millimeter mode (mm/min).
-- Default: 1 (shows ±123.4 mm/min)
+Decimal places for speeds below 10 in millimeter mode. The number of digits
+then stays fixed, so the readout does not change width.
+
+- Default: 3 (shows +1.234, +12.34, +123.4 m/min)
 
 Imperial Position Digits
 ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -26,8 +28,9 @@ Decimal places for position values in inch mode.
 
 Imperial Speed Digits
 ^^^^^^^^^^^^^^^^^^^^^
-Decimal places for speed values in inch mode (in/min).
-- Default: 3
+As above, for inch mode.
+
+- Default: 4 (shows +1.2345, +12.345, +123.45 ft/min)
 
 Angle Format Digits
 ^^^^^^^^^^^^^^^^^^^
