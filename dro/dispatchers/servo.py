@@ -150,7 +150,9 @@ class ServoDispatcher(SavingDispatcher):
             if self.board.connected:
                 self.encoderPrevious = self.board.fast_data_values['servoCurrent']
                 self.encoderCurrent = self.board.fast_data_values['servoCurrent']
-                self.servoEnable = self.board.fast_data_values['servoEnable']
+                self._expected_mode = None
+                self._mode_wait = 0
+                self._adopt_mode(self.board.fast_data_values['servoEnable'])
                 self._sync_from_board()
 
                 if self.servoEnable == 0:
@@ -317,11 +319,15 @@ class ServoDispatcher(SavingDispatcher):
                     self._mode_wait = 0
             return
         if board_mode != self.servoEnable:        # firmware-driven change (e.g. sync→1)
-            self._adopting_mode = True
-            try:
-                self.servoEnable = board_mode
-            finally:
-                self._adopting_mode = False
+            self._adopt_mode(board_mode)
+
+    def _adopt_mode(self, mode):
+        """Show a mode without commanding it."""
+        self._adopting_mode = True
+        try:
+            self.servoEnable = mode
+        finally:
+            self._adopting_mode = False
 
     def on_servoEnable(self, instance, value):
         if not self._adopting_mode:               # host-initiated → command the board
@@ -337,7 +343,7 @@ class ServoDispatcher(SavingDispatcher):
 
     def toggle_enable(self):
         if not self.board.connected:
-            self.servoEnable = 0
+            self._adopt_mode(0)
             return
 
         if self.servoEnable != 0:
