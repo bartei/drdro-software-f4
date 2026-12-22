@@ -13,10 +13,13 @@ from kivy.uix.popup import Popup
 from dro.components.plot.hole_preview import HolePreview  # noqa: F401  (used by the kv)
 from dro.components.widgets.number_item import LengthItem  # noqa: F401
 from dro.utils import dxf_job
-from dro.utils.dxf_holes import DxfError, find_holes, read_dxf
+from dro.utils.dxf_holes import JOIN_MM, DxfError, find_holes, read_dxf
 from dro.utils.kv_loader import load_kv
 
 log = Logger.getChild(__name__)
+
+# A wider "gap" is not a drafting error, and would join neighbouring outlines.
+MAX_JOIN_MM = 2.0
 load_kv(__file__)
 
 
@@ -27,6 +30,7 @@ class DxfImportPopup(Popup):
     marks_at_risk = NumericProperty(0)
     datum_x = NumericProperty(0.0)     # mm of drawing coordinates
     datum_y = NumericProperty(0.0)
+    join_mm = NumericProperty(JOIN_MM)  # widest gap closed between drawn ends
     reviewing = BooleanProperty(False)
     can_import = BooleanProperty(False)
     heading = StringProperty("Choose a DXF file")
@@ -60,6 +64,7 @@ class DxfImportPopup(Popup):
         self.units = drawing.units
         self.layers = set(drawing.layers)
         self.datum_x = self.datum_y = 0.0
+        self.join_mm = JOIN_MM
         self.reviewing = True
         self._fill_choices()
         self.refresh()
@@ -100,6 +105,12 @@ class DxfImportPopup(Popup):
         self.datum_x, self.datum_y = x, y
         self.refresh()
 
+    def set_join(self, mm: float):
+        self.join_mm = min(max(mm, 0.0), MAX_JOIN_MM)
+        # Show the value in use, also when the entry was out of range.
+        self.ids.join_gap.mm = self.join_mm
+        self.refresh()
+
     def pick(self, index: int):
         """Make the tapped hole the datum."""
         hole = self.found.holes[index]
@@ -118,7 +129,8 @@ class DxfImportPopup(Popup):
             self.ids.preview.points = []
             return
         self.found = find_holes(self.drawing, units=self.units, layers=self.layers,
-                                datum=(self.datum_x, self.datum_y))
+                                datum=(self.datum_x, self.datum_y),
+                                join_tolerance=self.join_mm)
         self.heading = f"{self.filename}: {dxf_job.summary(self.found)}"
         if self.marks_at_risk:
             self.heading += f"  (replaces {dxf_job.plural(self.marks_at_risk, 'mark')})"

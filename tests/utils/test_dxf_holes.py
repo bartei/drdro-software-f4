@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from dro.utils.dxf_holes import (
-    DxfError, find_holes, group_by_diameter, parse_dxf, read_dxf, regular_polygon,
+    DxfError, find_holes, group_by_diameter, parse_dxf, read_dxf,
 )
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "dxf"
@@ -154,7 +154,7 @@ def _moved(points, index, dx):
 
 
 @pytest.mark.parametrize("points", [
-    _moved(ring(16), 3, 0.1),                                  # one bad vertex
+    _moved(ring(16), 0, 0.1),                                  # one vertex off the circle
     [(10 + 1.02 * (x - 10), y) for x, y in ring(16)],          # oval
     [ring(16, r=5 if i % 2 else 3)[i] for i in range(16)],     # star
     ring(8) + ring(8),                                         # drawn twice round
@@ -171,12 +171,8 @@ def test_irregular_polygons_are_rejected(points):
 
 def test_few_sides_are_a_shape_not_a_hole():
     found = holes_of(lwpolyline(ring(6)))
-    assert found.skipped[0].reason == "polygon has 6 sides; needs 12"
+    assert found.skipped[0].reason == "polygon has 6 sides; needs 8"
     assert holes_of(lwpolyline(ring(6)), min_sides=6).count == 1
-
-
-def test_regular_polygon_needs_three_points():
-    assert regular_polygon([(0, 0), (1, 0)], 1) is None
 
 
 def test_mirrored_extrusion_negates_x():
@@ -196,10 +192,11 @@ def test_mirrored_extrusion_negates_x():
     ([(0, "CIRCLE"), (8, "0"), (10, 0), (20, 0)], "group 40"),
     (circle(0, 0, 1, "0", (67, 1)), "paper space"),
     (circle(0, 0, 1, "0", (60, 1)), "invisible"),
-    ([(0, "ARC"), (8, "0"), (10, 0), (20, 0), (40, 1)], "not a circle"),
+    ([(0, "ARC"), (8, "0"), (10, 0), (20, 0), (40, 1)], "group 50"),
+    ([(0, "ARC"), (8, "0"), (10, 0), (20, 0), (40, 1), (50, 0), (51, 90)], "open"),
+    ([(0, "TEXT"), (8, "0")], "not a line, arc"),
     ([(0, "INSERT"), (8, "0"), (2, "HOLE")], "explode"),
-    (lwpolyline(ring(16), flags=0), "not closed"),
-    (lwpolyline(ring(16), 1, "0", (42, 1)), "arc segments"),
+    (lwpolyline(ring(16), flags=0), "open"),
     (polyline(ring(16), flags=64), "mesh"),
     (polyline(ring(16), flags=9, z=list(range(16))), "XY plane"),
 ])

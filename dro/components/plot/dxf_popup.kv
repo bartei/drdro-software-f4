@@ -117,6 +117,12 @@
                                 spacing: 2
                                 size_hint_y: None
                                 height: self.minimum_height
+                        LengthItem:
+                            id: join_gap
+                            name: "Join gap"
+                            factor: app.formats.factor
+                            mm: root.join_mm
+                            on_mm: if self.mm != root.join_mm: root.set_join(self.mm)
                         Label:
                             size_hint_y: None
                             height: 40

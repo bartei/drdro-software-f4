@@ -111,7 +111,10 @@ def report(found: HoleSet, factor, unit: str) -> str:
 
     groups: dict[tuple[str, str, str], int] = {}
     for s in found.skipped:
-        key = (s.kind, s.layer, s.reason)
+        reason = s.reason
+        if s.lengths:
+            reason = reason.format(*(f"{size(v)} {name}" for v in s.lengths))
+        key = (s.kind, s.layer, reason)
         groups[key] = groups.get(key, 0) + 1
     lines.append("Skipped")
     lines += [f"  {count} × {kind} on {layer}: {reason}"

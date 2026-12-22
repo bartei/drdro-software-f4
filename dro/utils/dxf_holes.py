@@ -4,23 +4,24 @@ The operator has a part drawing and wants its hole centres as Plot points.
 `read_dxf` reads the drawing without judging it; `find_holes` applies the
 operator's choice of units, layers and datum and returns centres in mm.
 
-Invariant: an entity on a chosen layer is either returned as a hole, listed as
-a duplicate of one, or listed as skipped with a reason. Nothing is dropped
-silently.
+Invariant: an entity on a chosen layer is either part of a hole, listed as a
+duplicate, or listed as skipped with a reason. Nothing is dropped silently.
 
-A hole is a full CIRCLE, or a closed straight-sided polyline whose vertices are
-those of a regular polygon with at least `min_sides` sides. The diameter of a
-polygon is that of the circle through its vertices.
+A hole is a full CIRCLE, or a closed outline that `dxf_loops` finds to be a
+circle: a closed polyline, or loose LINEs, ARCs and open polylines joined end
+to end. Outlines are joined within a layer. Straight sides count as a circle
+from `min_sides` sides up, and the diameter is that through the corners.
 
 Only ASCII DXF model space is read. Block references are not expanded: they are
 reported as skipped, so explode them in CAD first.
 
 Pure geometry: no Kivy, no device access.
 """
-import cmath
 import math
 import os
 from dataclasses import dataclass
+
+from dro.utils.dxf_loops import Edge, Loop, NotCircle, arc, bulge_edge, circle_of, join
 
 # mm per drawing unit
 UNIT_MM = {"in": 25.4, "mm": 1.0, "cm": 10.0, "m": 1000.0}
@@ -28,7 +29,9 @@ UNIT_MM = {"in": 25.4, "mm": 1.0, "cm": 10.0, "m": 1000.0}
 _INSUNITS = {1: "in", 4: "mm", 5: "cm", 6: "m"}
 
 TOLERANCE_MM = 0.01
-MIN_SIDES = 12
+MIN_SIDES = 8
+# Gaps between drawn ends that are closed when joining loose segments.
+JOIN_MM = 0.05
 
 
 class DxfError(ValueError):
@@ -37,13 +40,14 @@ class DxfError(ValueError):
 
 @dataclass(frozen=True)
 class Shape:
-    """A circle or polyline candidate, in drawing units, world XY."""
-    kind: str                                  # "CIRCLE" or "POLYLINE"
+    """A circle or closed polyline, in drawing units, world XY."""
+    kind: str                                  # "CIRCLE", "LWPOLYLINE" or "POLYLINE"
     layer: str
     handle: str
     centre: tuple[float, float] | None = None  # circles
     radius: float = 0.0                        # circles
-    vertices: tuple[tuple[float, float], ...] = ()  # closed polylines
+    edges: tuple[Edge, ...] = ()               # closed polylines
+    order: int = 0                             # position in the file
 
 
 @dataclass(frozen=True)
@@ -51,7 +55,8 @@ class Skipped:
     kind: str
     layer: str
     handle: str
-    reason: str
+    reason: str                  # "{}" marks where each of `lengths` (mm) goes
+    lengths: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -59,10 +64,11 @@ class Drawing:
     units: str | None            # from $INSUNITS; None means the operator must choose
     shapes: tuple[Shape, ...]
     skipped: tuple[Skipped, ...]
+    edges: tuple[Edge, ...] = ()  # loose segments, to be joined
 
     @property
     def layers(self) -> list[str]:
-        return sorted({e.layer for e in (*self.shapes, *self.skipped)})
+        return sorted({e.layer for e in (*self.shapes, *self.edges, *self.skipped)})
 
 
 @dataclass(frozen=True)
@@ -73,7 +79,7 @@ class Hole:
     diameter: float
     layer: str
     handle: str
-    source: str                  # "circle" or "polygon"
+    source: str                  # "circle", "polygon" or "arcs"
 
     @property
     def point(self) -> tuple[float, float]:
@@ -141,8 +147,8 @@ def parse_dxf(data: bytes) -> Drawing:
         i += 1
     if entities is None:
         raise DxfError("No ENTITIES section; is this an ASCII DXF file?")
-    shapes, skipped = _read_entities(entities)
-    return Drawing(units, tuple(shapes), tuple(skipped))
+    shapes, skipped, edges = _read_entities(entities)
+    return Drawing(units, tuple(shapes), tuple(skipped), tuple(edges))
 
 
 def _tags(text: str) -> list[tuple[int, str]]:
@@ -182,9 +188,10 @@ def _split(tags):
 
 
 def _read_entities(tags):
-    shapes, skipped = [], []
+    shapes, skipped, edges = [], [], []
     records = _split(tags)
     i = 0
+    order = 0
     while i < len(records):
         kind, body = records[i]
         i += 1
@@ -198,26 +205,41 @@ def _read_entities(tags):
         fields = dict(body)
         layer = fields.get(8, "0")
         handle = fields.get(5, "")
+        order += 1
+        about = {"kind": kind, "layer": layer, "handle": handle, "order": order}
         try:
             if fields.get(67) == "1":
                 raise _Skip("paper space")
             if fields.get(60) == "1":
                 raise _Skip("invisible")
             if kind == "CIRCLE":
-                shape = _circle(fields, layer, handle)
-            elif kind == "LWPOLYLINE":
-                shape = _lwpolyline(body, fields, layer, handle)
+                shapes.append(_circle(fields, about))
+                continue
+            if kind == "LINE":
+                edges.append(Edge((_number(fields, 10), _number(fields, 20)),
+                                  (_number(fields, 11), _number(fields, 21)), **about))
+                continue
+            if kind == "ARC":
+                edges.append(_arc(fields, about))
+                continue
+            if kind == "LWPOLYLINE":
+                closed, parts = _lwpolyline(body, fields, about)
             elif kind == "POLYLINE":
-                shape = _polyline(fields, vertices, layer, handle)
+                closed, parts = _polyline(fields, vertices, about)
             elif kind == "INSERT":
                 raise _Skip("block reference; explode it before import")
             else:
-                raise _Skip("not a circle or closed polyline")
+                raise _Skip("not a line, arc, circle or polyline")
+            if not parts:
+                raise _Skip("has no segments")
         except _Skip as e:
             skipped.append(Skipped(kind, layer, handle, str(e)))
         else:
-            shapes.append(shape)
-    return shapes, skipped
+            if closed:
+                shapes.append(Shape(edges=parts, **about))
+            else:
+                edges.extend(parts)
+    return shapes, skipped, edges
 
 
 class _Skip(Exception):
@@ -250,92 +272,88 @@ def _x_sign(fields) -> float:
     return math.copysign(1.0, nz)
 
 
-def _circle(fields, layer, handle) -> Shape:
+def _circle(fields, about) -> Shape:
     sign = _x_sign(fields)
     centre = (sign * _number(fields, 10), _number(fields, 20))
+    return Shape(centre=centre, radius=_radius(fields), **about)
+
+
+def _radius(fields) -> float:
     radius = _number(fields, 40)
     if radius <= 0:
         raise _Skip("radius is not positive")
-    return Shape("CIRCLE", layer, handle, centre=centre, radius=radius)
+    return radius
 
 
-def _lwpolyline(body, fields, layer, handle) -> Shape:
+def _arc(fields, about) -> Edge:
     sign = _x_sign(fields)
-    xs, ys = [], []
+    centre = (sign * _number(fields, 10), _number(fields, 20))
+    start, end = _number(fields, 50), _number(fields, 51)
+    sweep = math.radians((end - start) % 360 or 360)
+    start = math.radians(start)
+    if sign < 0:  # mirrored: the same arc runs clockwise from the reflected angle
+        start, sweep = math.pi - start, -sweep
+    return arc(centre, _radius(fields), start, sweep, **about)
+
+
+def _lwpolyline(body, fields, about):
+    sign = _x_sign(fields)
+    vertices = []  # [x, y, bulge]
     for code, value in body:
         if code == 10:
-            xs.append(sign * _number({10: value}, 10))
-        elif code == 20:
-            ys.append(_number({20: value}, 20))
-        elif code == 42 and _number({42: value}, 42) != 0:
-            raise _Skip("polyline has arc segments")
-    if len(xs) != len(ys):
+            vertices.append([sign * _number({10: value}, 10), None, 0.0])
+        elif code == 20 and vertices:
+            vertices[-1][1] = _number({20: value}, 20)
+        elif code == 42 and vertices:
+            vertices[-1][2] = sign * _number({42: value}, 42)
+    if any(v[1] is None for v in vertices):
         raise _Skip("polyline has unpaired coordinates")
-    return _closed(list(zip(xs, ys)), int(_number(fields, 70, 0)), layer, handle)
+    return _outline(vertices, int(_number(fields, 70, 0)), about)
 
 
-def _polyline(fields, vertices, layer, handle) -> Shape:
+def _polyline(fields, records, about):
     flags = int(_number(fields, 70, 0))
     if flags & (16 | 64):
         raise _Skip("mesh, not a polyline")
     is_3d = bool(flags & 8)
     sign = 1.0 if is_3d else _x_sign(fields)  # 3D vertices are world coordinates
-    points, heights = [], []
-    for body in vertices:
+    vertices, heights = [], []
+    for body in records:
         vertex = dict(body)
         if int(_number(vertex, 70, 0)) & 16:  # spline control point, not on the curve
             continue
-        if _number(vertex, 42, 0.0) != 0:
-            raise _Skip("polyline has arc segments")
-        points.append((sign * _number(vertex, 10), _number(vertex, 20)))
+        vertices.append((sign * _number(vertex, 10), _number(vertex, 20),
+                         0.0 if is_3d else sign * _number(vertex, 42, 0.0)))
         heights.append(_number(vertex, 30, 0.0))
     if is_3d and heights and max(heights) - min(heights) > 1e-6:
         raise _Skip("not in the XY plane")
-    return _closed(points, flags, layer, handle)
+    return _outline(vertices, flags, about)
 
 
-def _closed(points, flags, layer, handle) -> Shape:
+def _outline(vertices, flags, about):
+    """(closed, segments) of a polyline given as (x, y, bulge) vertices."""
+    points = [(v[0], v[1]) for v in vertices]
+    closed = bool(flags & 1)
     repeated = len(points) > 1 and math.dist(points[0], points[-1]) <= 1e-9
-    if repeated:
-        points = points[:-1]
-    if not (flags & 1 or repeated):
-        raise _Skip("polyline is not closed")
-    return Shape("POLYLINE", layer, handle, vertices=tuple(points))
+    following = points[1:] + (points[:1] if closed and not repeated else [])
+    parts = tuple(bulge_edge(a, b, v[2], **about)
+                  for a, b, v in zip(points, following, vertices) if math.dist(a, b) > 1e-9)
+    return closed or repeated, parts
 
 
 # ---------------------------------------------------------------- geometry
 
-def regular_polygon(vertices, tolerance: float) -> tuple[tuple[float, float], float] | None:
-    """Return (centre, circumradius) if every vertex lies within `tolerance`
-    of the matching vertex of one regular polygon, else None.
-
-    Comparing against an ideal polygon checks radius, spacing and vertex order
-    together. Stars, rectangles, ovals and doubled outlines all fail.
-    """
-    n = len(vertices)
-    if n < 3:
-        return None
-    points = [complex(*p) for p in vertices]
-    centre = sum(points) / n
-    spokes = [p - centre for p in points]
-    for direction in (1, -1):
-        turns = [cmath.exp(direction * 2j * math.pi * k / n) for k in range(n)]
-        first = sum(s / t for s, t in zip(spokes, turns)) / n
-        radius = abs(first)
-        if radius > tolerance and all(abs(s - first * t) <= tolerance
-                                      for s, t in zip(spokes, turns)):
-            return (centre.real, centre.imag), radius
-    return None
-
-
 def find_holes(drawing: Drawing, units: str | None = None, layers=None,
                datum: tuple[float, float] = (0.0, 0.0),
-               tolerance: float = TOLERANCE_MM, min_sides: int = MIN_SIDES) -> HoleSet:
+               tolerance: float = TOLERANCE_MM, min_sides: int = MIN_SIDES,
+               join_tolerance: float = JOIN_MM) -> HoleSet:
     """Select holes and convert them to mm.
 
-    units   overrides the drawing's own; required if the drawing states none.
-    layers  names to import; None means all.
-    datum   the drawing point, in mm, that becomes (0, 0).
+    units           overrides the drawing's own; required if the drawing states none.
+    layers          names to import; None means all.
+    datum           the drawing point, in mm, that becomes (0, 0).
+    tolerance       how exactly a circle, or a duplicate, must match, mm.
+    join_tolerance  widest gap between drawn ends that is closed, mm.
     """
     units = units or drawing.units
     if units not in UNIT_MM:
@@ -343,36 +361,50 @@ def find_holes(drawing: Drawing, units: str | None = None, layers=None,
     scale = UNIT_MM[units]
     chosen = None if layers is None else set(layers)
 
-    holes, duplicates = [], []
-    skipped = [s for s in drawing.skipped if chosen is None or s.layer in chosen]
-    for shape in drawing.shapes:
-        if chosen is not None and shape.layer not in chosen:
-            continue
+    def wanted(item):
+        return chosen is None or item.layer in chosen
 
-        def skip(reason):
-            skipped.append(Skipped(shape.kind, shape.layer, shape.handle, reason))
+    skipped = [s for s in drawing.skipped if wanted(s)]
+    found = []  # (file order, x, y, radius, layer, handle, source)
 
+    def judge(loop, kind):
+        """A closed outline is a hole, or is listed with why not."""
+        first = loop.edges[0]
+        try:
+            centre, radius = circle_of(loop, tolerance, min_sides)
+        except NotCircle as e:
+            skipped.append(Skipped(kind, first.layer, first.handle, e.reason, e.lengths))
+            return
+        source = "polygon" if all(e.centre is None for e in loop.edges) else "arcs"
+        found.append((min(e.order for e in loop.edges), *centre, radius,
+                      first.layer, first.handle, source))
+
+    for shape in filter(wanted, drawing.shapes):
         if shape.kind == "CIRCLE":
-            centre = (shape.centre[0] * scale, shape.centre[1] * scale)
-            radius = shape.radius * scale
-            source = "circle"
-        else:
-            sides = len(shape.vertices)
-            if sides < min_sides:
-                skip(f"polygon has {sides} sides; needs {min_sides}")
-                continue
-            points = [(x * scale, y * scale) for x, y in shape.vertices]
-            # A small polygon must not pass just because it is small.
-            size = max(math.dist(points[0], p) for p in points)
-            found = regular_polygon(points, min(tolerance, 0.005 * size))
-            if found is None:
-                skip("not a regular polygon")
-                continue
-            centre, radius = found
-            source = "polygon"
+            found.append((shape.order, shape.centre[0] * scale, shape.centre[1] * scale,
+                          shape.radius * scale, shape.layer, shape.handle, "circle"))
+            continue
+        # A closed polyline is its own outline; its corners already meet.
+        parts = [e.scaled(scale) for e in shape.edges]
+        judge(Loop(tuple((e, False) for e in parts), 0.0), shape.kind)
 
-        hole = Hole(centre[0] - datum[0], centre[1] - datum[1], 2 * radius,
-                    shape.layer, shape.handle, source)
+    by_layer: dict[str, list[Edge]] = {}
+    for edge in filter(wanted, drawing.edges):
+        by_layer.setdefault(edge.layer, []).append(edge.scaled(scale))
+    for layer, edges in by_layer.items():
+        loops, rejects = join(edges, join_tolerance)
+        for loop in loops:
+            judge(loop, "LOOP")
+        for r in rejects:
+            first = min(r.edges, key=lambda e: e.order)
+            lengths = r.lengths
+            if len(lengths) == 3:  # gap, then a position to find it by
+                lengths = (lengths[0], lengths[1] - datum[0], lengths[2] - datum[1])
+            skipped.append(Skipped(r.kind, layer, first.handle, r.reason, lengths))
+
+    holes, duplicates = [], []
+    for _, x, y, radius, layer, handle, source in sorted(found, key=lambda f: f[0]):
+        hole = Hole(x - datum[0], y - datum[1], 2 * radius, layer, handle, source)
         # Same place and size is one drilling operation. Same place with a
         # different size (counterbore) is two, and both are kept.
         first = next((h for h in holes

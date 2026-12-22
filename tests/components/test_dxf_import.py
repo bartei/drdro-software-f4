@@ -109,7 +109,7 @@ def review(modules):
     preview = SimpleNamespace(points=[])
     popup = SimpleNamespace(drawing=read_dxf(FIXTURES / "six_hole_mm.dxf"), found=None,
                             units="mm", layers=None, filename="six.dxf", marks_at_risk=2,
-                            datum_x=0.0, datum_y=0.0, ids=SimpleNamespace(preview=preview),
+                            datum_x=0.0, datum_y=0.0, join_mm=0.05, ids=SimpleNamespace(preview=preview),
                             accepted=Mock(), dismiss=Mock(),
                             app_formats=lambda: SimpleNamespace(factor=1, current_format="MM"))
     for name in ("refresh", "set_units", "set_layer", "set_datum", "pick", "accept"):
@@ -154,3 +154,15 @@ def test_unknown_units_must_be_chosen(review):
     assert not review.can_import and "choose the drawing units" in review.heading
     review.set_units("mm")
     assert review.can_import
+
+
+def test_join_gap_is_applied_and_bounded(review):
+    from dro.components.plot.dxf_popup import DxfImportPopup
+    review.ids.join_gap = SimpleNamespace(mm=0.05)
+    review.set_join = DxfImportPopup.set_join.__get__(review)
+    review.set_join(0.2)
+    assert review.join_mm == 0.2
+    review.set_join(50)
+    assert review.join_mm == review.ids.join_gap.mm == 2.0
+    review.set_join(-1)
+    assert review.join_mm == 0
