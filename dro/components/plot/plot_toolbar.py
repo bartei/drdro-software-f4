@@ -45,8 +45,3 @@ class PlotToolbar(BoxLayout):
     def cycle_plane(self):
         if self.float_view is not None:
             self.float_view.cycle_plane()
-
-    def step_point(self, delta):
-        scene = self.float_view.scene_canvas
-        if scene.points:
-            scene.selected_point = (scene.selected_point + delta) % len(scene.points)

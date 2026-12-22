@@ -26,6 +26,8 @@ class FloatView(FloatLayout):
     point_diameters = ListProperty([])  # mm per point, when the points mix sizes
     dxf_source = ObjectProperty(None, allownone=True)  # DxfBar, for the "dxf" pattern
     zoom = NumericProperty(1.0)
+    # Buttons and hole table. Fixed, so the drawing does not move between tabs.
+    column_width = NumericProperty(300)
     tool_x = NumericProperty(0)
     tool_y = NumericProperty(0)
     tool_z = NumericProperty(0)
@@ -80,6 +82,12 @@ class FloatView(FloatLayout):
                 self.at_position = False
         else:
             self.at_position = False
+
+    def clear_done(self):
+        """Toolbar "Clear Done": forget all marks and go back to the first point."""
+        self.scene_canvas.new_part()
+        if self.dxf_source is not None:
+            self.dxf_source.new_part()      # the other sizes too
 
     def build_plane_pairs(self):
         from itertools import combinations

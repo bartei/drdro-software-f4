@@ -60,18 +60,13 @@
     on_release: root.load_menu()
 
   ToolbarButton:
-    # Previous Point
+    # Forget the done marks and start the same holes again
     size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf053"
-    on_release: root.step_point(-1)
-
-  ToolbarButton:
-    # Next Point
-    size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf054"
-    on_release: root.step_point(1)
+    text: "Clear\nDone"
+    halign: "center"
+    font_size: app.formats.font_size
+    disabled: not (root.float_view and root.float_view.scene_canvas.points)
+    on_release: root.float_view.clear_done()
 
   ToolbarButton:
     # Zero Z

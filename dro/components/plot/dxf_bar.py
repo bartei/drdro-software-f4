@@ -1,7 +1,7 @@
 """All and per-size tabs for an imported DXF, between the Plot and its toolbar.
 
 The bar owns the DxfJob and feeds the current tab to FloatView as the "dxf"
-pattern, so Plot selection, distance to go, marks and New part work unchanged.
+pattern, so Plot selection, distance to go, marks and Clear Done work unchanged.
 Scene holds the marks on screen; the bar copies them back into the tab.
 """
 from kivy.factory import Factory
@@ -38,8 +38,6 @@ class DxfBar(BoxLayout):
                   plane_h_index=self._plane_changed, plane_v_index=self._plane_changed)
         scene = view.scene_canvas
         scene.bind(completed=self._keep, selected_point=self._keep)
-        # "New part" clears the visible tab itself; the other sizes are ours.
-        view.ids.new_part.bind(on_release=lambda *_: self.new_part())
         self.app.formats.bind(factor=lambda *_: self._label_tabs())  # set after current_format
 
     # ---- entry points
