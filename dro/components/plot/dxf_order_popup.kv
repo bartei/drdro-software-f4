@@ -1,0 +1,46 @@
+#: import HolePreview dro.components.plot.hole_preview
+
+<DxfOrderPopup>:
+    title: "Drilling order"
+    size_hint: 0.98, 0.98
+    auto_dismiss: False
+
+    BoxLayout:
+        orientation: "vertical"
+        spacing: 6
+        BoxLayout:
+            size_hint_y: None
+            height: 64
+            spacing: 10
+            Label:
+                text: root.heading
+                text_size: self.size
+                halign: "left"
+                valign: "middle"
+            Button:
+                size_hint_x: None
+                width: 110
+                text: "Undo tap"
+                on_release: root.undo_tap()
+            Button:
+                size_hint_x: None
+                width: 110
+                text: "Reverse"
+                on_release: root.reverse()
+            Button:
+                id: cancel
+                size_hint_x: None
+                width: 130
+                text: "Cancel"
+                background_color: app.formats.cancel_color
+                on_release: root.dismiss()
+            Button:
+                id: accept
+                size_hint_x: None
+                width: 150
+                text: "Use order"
+                background_color: app.formats.accept_color
+                on_release: root.accept()
+        HolePreview:
+            id: preview
+            on_pick: root.pick(args[1])

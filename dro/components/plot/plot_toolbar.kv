@@ -53,6 +53,12 @@
     on_release: root.float_view.active_pattern = "line"; Factory.LinePopup(ref=root.float_view.line_pattern).show()
 
   ToolbarButton:
+    # DXF hole import
+    size_hint: 1, 1
+    text: "DXF"
+    on_release: root.float_view.dxf_source.open()
+
+  ToolbarButton:
     # Previous Point
     size_hint: 1, 1
     font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"

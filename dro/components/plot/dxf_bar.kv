@@ -1,0 +1,31 @@
+<DxfSizeTab@Button>:
+    size_hint_x: None
+    width: 170
+    halign: "center"
+
+<DxfBar>:
+    size_hint_y: None
+    height: 56 if self.shown else 0
+    opacity: 1 if self.shown else 0
+    disabled: not self.shown
+    spacing: 8
+
+    ScrollView:
+        do_scroll_y: False
+        BoxLayout:
+            id: tab_box
+            size_hint_x: None
+            width: self.minimum_width
+            spacing: 4
+    Button:
+        id: order
+        size_hint_x: None
+        width: 120
+        text: "Order"
+        on_release: root.set_order()
+    Button:
+        id: open_file
+        size_hint_x: None
+        width: 120
+        text: "Open DXF"
+        on_release: root.open_file()

@@ -1,0 +1,161 @@
+#: import HolePreview dro.components.plot.hole_preview
+#: import LengthItem dro.components.widgets.number_item
+#: import NoTransition kivy.uix.screenmanager.NoTransition
+
+<DxfLayerToggle@ToggleButton>:
+    size_hint_y: None
+    height: 44
+    text_size: self.width - 10, None
+    halign: "center"
+    shorten: True
+
+<DxfImportPopup>:
+    title: "Import DXF holes"
+    size_hint: 0.98, 0.98
+    auto_dismiss: False
+
+    BoxLayout:
+        orientation: "vertical"
+        spacing: 6
+
+        # Fixed at the top, so Cancel and Import never scroll out of sight.
+        BoxLayout:
+            size_hint_y: None
+            height: 64
+            spacing: 10
+            Label:
+                text: root.heading
+                text_size: self.size
+                halign: "left"
+                valign: "middle"
+                max_lines: 3
+            Button:
+                id: change
+                size_hint_x: None
+                width: 130 if root.reviewing else 0
+                opacity: 1 if root.reviewing else 0
+                disabled: not root.reviewing
+                text: "Other file"
+                on_release: root.choose_another()
+            Button:
+                id: cancel
+                size_hint_x: None
+                width: 150
+                text: "Cancel"
+                background_color: app.formats.cancel_color
+                on_release: root.dismiss()
+            Button:
+                id: accept
+                size_hint_x: None
+                width: 170
+                text: "Import"
+                disabled: not root.can_import
+                background_color: app.formats.accept_color
+                on_release: root.accept()
+
+        ScreenManager:
+            id: pages
+            transition: NoTransition()
+
+            Screen:
+                name: "files"
+                FileChooserListView:
+                    id: chooser
+                    path: root.folder
+                    filters: [lambda folder, name: name.lower().endswith(".dxf")]
+                    on_selection: if self.selection: root.load(self.selection[0])
+
+            Screen:
+                name: "review"
+                BoxLayout:
+                    spacing: 8
+
+                    BoxLayout:
+                        orientation: "vertical"
+                        size_hint_x: 0.45
+                        spacing: 4
+                        Label:
+                            size_hint_y: None
+                            height: 24
+                            text: "Drawing units"
+                        BoxLayout:
+                            size_hint_y: None
+                            height: 48
+                            spacing: 4
+                            ToggleButton:
+                                id: unit_in
+                                text: "in"
+                                group: "dxf_units"
+                                allow_no_selection: False
+                                on_release: root.set_units("in")
+                            ToggleButton:
+                                id: unit_mm
+                                text: "mm"
+                                group: "dxf_units"
+                                allow_no_selection: False
+                                on_release: root.set_units("mm")
+                            ToggleButton:
+                                id: unit_cm
+                                text: "cm"
+                                group: "dxf_units"
+                                allow_no_selection: False
+                                on_release: root.set_units("cm")
+                            ToggleButton:
+                                id: unit_m
+                                text: "m"
+                                group: "dxf_units"
+                                allow_no_selection: False
+                                on_release: root.set_units("m")
+                        Label:
+                            size_hint_y: None
+                            height: 24
+                            text: "Layers to import"
+                        ScrollView:
+                            GridLayout:
+                                id: layer_box
+                                cols: 1
+                                spacing: 2
+                                size_hint_y: None
+                                height: self.minimum_height
+                        Label:
+                            size_hint_y: None
+                            height: 40
+                            text_size: self.size
+                            halign: "center"
+                            valign: "middle"
+                            text: "Datum (%s), becomes Plot X0 Y0.\nType it, or tap a hole." % ("mm" if app.formats.current_format == "MM" else "in")
+                        LengthItem:
+                            id: datum_x
+                            name: "X"
+                            factor: app.formats.factor
+                            mm: root.datum_x
+                            on_mm: if self.mm != root.datum_x: root.set_datum(self.mm, root.datum_y)
+                        LengthItem:
+                            id: datum_y
+                            name: "Y"
+                            factor: app.formats.factor
+                            mm: root.datum_y
+                            on_mm: if self.mm != root.datum_y: root.set_datum(root.datum_x, self.mm)
+                        Button:
+                            size_hint_y: None
+                            height: 44
+                            text: "Datum at drawing origin"
+                            on_release: root.set_datum(0.0, 0.0)
+
+                    BoxLayout:
+                        orientation: "vertical"
+                        size_hint_x: 0.55
+                        spacing: 4
+                        HolePreview:
+                            id: preview
+                            size_hint_y: 0.55
+                            on_pick: root.pick(args[1])
+                        ScrollView:
+                            size_hint_y: 0.45
+                            do_scroll_x: False
+                            Label:
+                                size_hint_y: None
+                                height: self.texture_size[1]
+                                text_size: self.width, None
+                                halign: "left"
+                                text: root.report

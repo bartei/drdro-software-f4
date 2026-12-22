@@ -23,6 +23,7 @@ class FloatView(FloatLayout):
     line_pattern = ObjectProperty(LinePatternDispatcher(id_override="0"))
     active_pattern = StringProperty("circle")
     active_points = ListProperty([])
+    dxf_source = ObjectProperty(None, allownone=True)  # DxfBar, for the "dxf" pattern
     zoom = NumericProperty(1.0)
     tool_x = NumericProperty(0)
     tool_y = NumericProperty(0)
@@ -117,6 +118,9 @@ class FloatView(FloatLayout):
         self.plane_label = f"{self.plane_h_label}-{self.plane_v_label}"
 
     def update_active_points(self, *args):
+        if self.active_pattern == "dxf":
+            self.dxf_source.show()  # keeps each size's marks
+            return
         if self.scene_canvas is not None:
             self.scene_canvas.selected_point = 0
             self.scene_canvas.completed = {}
