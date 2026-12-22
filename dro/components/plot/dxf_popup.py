@@ -4,6 +4,7 @@ The operator picks a file, then units, layers and datum, and sees the holes,
 duplicates and skipped entities. Nothing changes until Import.
 """
 import os
+import unicodedata
 
 from kivy.factory import Factory
 from kivy.logger import Logger
@@ -21,6 +22,15 @@ log = Logger.getChild(__name__)
 # A wider "gap" is not a drafting error, and would join neighbouring outlines.
 MAX_JOIN_MM = 2.0
 load_kv(__file__)
+
+
+def casefold_sort(paths, filesystem):
+    """File chooser order: folders first, then names ignoring case."""
+    def key(path):
+        name = unicodedata.normalize("NFC", os.path.basename(path))
+        return not filesystem.is_dir(path), name.casefold(), name
+
+    return sorted(paths, key=key)
 
 
 class DxfImportPopup(Popup):
@@ -45,6 +55,9 @@ class DxfImportPopup(Popup):
         super().__init__(**kwargs)
         if not os.path.isdir(self.folder):
             self.folder = os.path.expanduser("~")
+
+    def sort_files(self, paths, filesystem):
+        return casefold_sort(paths, filesystem)
 
     def on_reviewing(self, instance, value):
         self.ids.pages.current = "review" if value else "files"

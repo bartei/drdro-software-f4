@@ -62,6 +62,7 @@
                 FileChooserListView:
                     id: chooser
                     path: root.folder
+                    sort_func: root.sort_files
                     filters: [lambda folder, name: name.lower().endswith(".dxf")]
                     on_selection: if self.selection: root.load(self.selection[0])
 

@@ -166,3 +166,17 @@ def test_join_gap_is_applied_and_bounded(review):
     assert review.join_mm == review.ids.join_gap.mm == 2.0
     review.set_join(-1)
     assert review.join_mm == 0
+
+
+def test_file_list_is_casefolded_with_folders_first():
+    from dro.components.plot.dxf_popup import casefold_sort
+
+    class Files:
+        def is_dir(self, path):
+            return path.endswith("dir")
+
+    names = ["/p/b.dxf", "/p/Zdir", "/p/A.dxf", "/p/adir", "/p/STRASSE2.dxf",
+             "/p/straße1.dxf", "/p/a\u0308.dxf", "/p/\u00c4.DXF"]
+    assert [p[3:] for p in casefold_sort(names, Files())] == [
+        "adir", "Zdir", "A.dxf", "b.dxf", "straße1.dxf", "STRASSE2.dxf",
+        "\u00c4.DXF", "a\u0308.dxf"]
