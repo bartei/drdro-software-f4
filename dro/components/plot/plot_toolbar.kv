@@ -57,14 +57,14 @@
     size_hint: 1, 1
     font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
     text: "\uf053"
-    on_release: root.prev_point()
+    on_release: root.step_point(-1)
 
   ToolbarButton:
     # Next Point
     size_hint: 1, 1
     font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
     text: "\uf054"
-    on_release: root.next_point()
+    on_release: root.step_point(1)
 
   ToolbarButton:
     # Zero Z

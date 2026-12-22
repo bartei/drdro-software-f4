@@ -6,7 +6,7 @@ from kivy.properties import (
     ListProperty,
 )
 
-from dro.dispatchers.saving_dispatcher import SavingDispatcher
+from dro.dispatchers.saving_dispatcher import SavingDispatcher, read_settings
 
 log = Logger.getChild(__name__)
 
@@ -22,6 +22,14 @@ class CirclePatternDispatcher(SavingDispatcher):
 
     def __init__(self, **kv):
         super().__init__(**kv)
+        # Legacy arcs stored the number of gaps between holes. Changing the
+        # count also saves the new convention, so reopening preserves the arc.
+        saved = read_settings(self.filename)
+        if (saved and "holes_count" in saved and "count_unit" not in saved
+                and abs(self.end_angle - self.start_angle) != 360
+                and self._valid_count()):
+            self.holes_count += 1
+
         self.bind(
             origin_x=self.recalculate,
             origin_y=self.recalculate,
@@ -31,22 +39,26 @@ class CirclePatternDispatcher(SavingDispatcher):
             end_angle=self.recalculate,
         )
 
+    def _get_extra_save_data(self):
+        return {"count_unit": "holes"}
+
+    def _valid_count(self):
+        count = self.holes_count
+        return math.isfinite(count) and count > 0 and int(count) == count
+
     def recalculate(self, *kv):
-        points_list = []
-
-        hc = self.holes_count
-        if abs(self.start_angle - self.end_angle) != 360:
-            hc += 1
-
-        for i in range(hc):
-            angle_offset = (self.end_angle - self.start_angle) / self.holes_count * i * math.pi / 180
-            angle_offset += self.start_angle * math.pi / 180
-
-            # angle_for_i = 2 * math.pi / self.holes_count * i + self.start_angle
-            relative_x = math.cos(angle_offset) * self.diameter / 2
-            relative_y = math.sin(angle_offset) * self.diameter / 2
-            points_list.append(
-                (self.origin_x + relative_x, self.origin_y + relative_y)
-            )
-
-        self.points = points_list
+        if not self._valid_count():
+            self.points = []
+            return
+        count = int(self.holes_count)
+        sweep = self.end_angle - self.start_angle
+        # Include both arc endpoints, but don't repeat the first hole on a
+        # full circle. A single hole always sits at the start angle.
+        intervals = count if abs(sweep) == 360 else max(1, count - 1)
+        radius = self.diameter / 2
+        points = []
+        for i in range(count):
+            angle = math.radians(self.start_angle + sweep * i / intervals)
+            points.append((self.origin_x + radius * math.cos(angle),
+                           self.origin_y + radius * math.sin(angle)))
+        self.points = points
