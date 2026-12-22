@@ -1,9 +1,10 @@
 from kivy.logger import Logger
 from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.modalview import ModalView
 import math
 
-from kivy.properties import BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
+from kivy.properties import BoundedNumericProperty, BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
 
 from dro.components.plot import position_mm
 from dro.dispatchers.circle_pattern import CirclePatternDispatcher
@@ -15,6 +16,18 @@ log = Logger.getChild(__name__)
 load_kv(__file__)
 
 
+# Zoom only ever changes by multiplication, so a 0 would never recover.
+# Kivy keeps these bounds as C floats, so both must be exact in binary.
+ZOOM_MIN, ZOOM_MAX = 0.125, 50.0
+
+
+def zoom_property():
+    """1.0 is 100%; out-of-range values are pulled back to the nearest limit."""
+    return BoundedNumericProperty(
+        1.0, min=ZOOM_MIN, max=ZOOM_MAX,
+        errorhandler=lambda value: min(max(value, ZOOM_MIN), ZOOM_MAX))
+
+
 class FloatView(FloatLayout):
     scene_canvas = ObjectProperty(None)
     mouse_position = ListProperty([0, 0])
@@ -23,7 +36,7 @@ class FloatView(FloatLayout):
     line_pattern = ObjectProperty(LinePatternDispatcher(id_override="0"))
     active_pattern = StringProperty("circle")
     active_points = ListProperty([])
-    zoom = NumericProperty(1.0)
+    zoom = zoom_property()
     tool_x = NumericProperty(0)
     tool_y = NumericProperty(0)
     tool_z = NumericProperty(0)
@@ -136,7 +149,8 @@ class FloatView(FloatLayout):
             self.active_points = self.rect_pattern.points
 
     def on_touch_down(self, touch):
-        if not self.collide_point(*touch.pos):
+        if not self.collide_point(*touch.pos) or getattr(touch, "is_mouse_scrolling", False):
+            # A wheel notch arrives as a touch too; it is not a finger.
             return super().on_touch_down(touch)
 
         self._pinch_touches[touch.uid] = touch
@@ -160,7 +174,7 @@ class FloatView(FloatLayout):
                 points[0].x - points[1].x,
                 points[0].y - points[1].y,
             )
-            if self._pinch_distance > 0:
+            if self._pinch_distance > 0 and new_distance > 0:
                 scale = new_distance / self._pinch_distance
                 self.zoom *= scale
                 self._pinch_distance = new_distance
@@ -181,7 +195,13 @@ class FloatView(FloatLayout):
         self.zoom *= (1.0 + percent / 100.0) ** direction
 
     def on_motion(self, window, etype, event):
-        # will receive all motion events.
+        # Window-wide events: act only for the plot the operator is looking at, not
+        # for a list scrolled in a popup above it or on another screen. A wheel notch
+        # sends "begin" and "end"; count it once.
+        if etype != "begin" or self.app.manager.current != "plot":
+            return
+        if any(isinstance(child, ModalView) for child in Window.children):
+            return
         if self.collide_point(window.mouse_pos[0], window.mouse_pos[1]):
             if event.device == 'mouse' and event.button in ('scrollup', 'scrolldown'):
                 if event.button == 'scrollup':
