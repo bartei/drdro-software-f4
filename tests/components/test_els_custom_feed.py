@@ -12,6 +12,9 @@ class _Axis:
         self.syncRatioNum = None
         self.syncRatioDen = None
 
+    def set_sync_ratio(self, num, den):
+        self.syncRatioNum, self.syncRatioDen = num, den
+
 
 class _Board:
     def __init__(self, axis):

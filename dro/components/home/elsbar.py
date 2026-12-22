@@ -96,8 +96,7 @@ class ElsBar(BoxLayout, SavingDispatcher):
         if spindle_axis is None:
             return
         signed = ratio * self.direction_sign
-        spindle_axis.syncRatioNum = signed.numerator
-        spindle_axis.syncRatioDen = signed.denominator
+        spindle_axis.set_sync_ratio(signed.numerator, signed.denominator)
 
     def _reapply_feed_ratio(self, *args):
         """Re-push the feed in force after a direction change.
