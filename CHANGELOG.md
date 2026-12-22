@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v1.8.3 (2026-12-22)
+
+### Bug Fixes
+
+- **axis**: Send the whole sync ratio before enabling sync
+  ([`b93556f`](https://github.com/bartei/drdro-software-f4/commit/b93556ff2d9c259cd84918128ee579d1f750ad14))
+
+- **board**: Connect only after status and settings are read
+  ([`aa16c54`](https://github.com/bartei/drdro-software-f4/commit/aa16c5454bee77c37ca277b10c98e141b45e6d0a))
+
+- **els**: Keep the display unit out of the spindle sync ratio
+  ([`12f511b`](https://github.com/bartei/drdro-software-f4/commit/12f511bd0072984b7993fc7f531a00ec910ce60d))
+
+- **plot**: Show geometry, distance and tolerance in the selected unit
+  ([`307e04e`](https://github.com/bartei/drdro-software-f4/commit/307e04e048e1a9e9f87029dd04d842459770b494))
+
+
 ## v1.8.2 (2026-12-21)
 
 
