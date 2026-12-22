@@ -2,7 +2,7 @@ import math
 
 from kivy.logger import Logger
 from kivy.uix.floatlayout import FloatLayout
-from kivy.properties import BooleanProperty, NumericProperty, ListProperty
+from kivy.properties import AliasProperty, BooleanProperty, DictProperty, NumericProperty, ListProperty
 from kivy.graphics import Color, Line, Ellipse, Rectangle, InstructionGroup
 from kivy.uix.stencilview import StencilView
 
@@ -29,6 +29,8 @@ class Scene(FloatLayout, StencilView):
     points = ListProperty([])
     scaled_points = ListProperty([])
     selected_point = NumericProperty(0)
+    # Session only. Index by point so even coincident operations are independent.
+    completed = DictProperty({})
     dot_size = NumericProperty(20)
     tool_x = NumericProperty(0.0)
     tool_y = NumericProperty(0.0)
@@ -46,12 +48,39 @@ class Scene(FloatLayout, StencilView):
         self.bind(zoom=self._update_static)
         self.bind(points=self._update_static)
         self.bind(selected_point=self._update_static)
+        self.bind(completed=self._update_static)
         self.bind(at_position=self._update_static)
         self.bind(size=self._update_tool)
         self.bind(zoom=self._update_tool)
         self.bind(tool_x=self._update_tool)
         self.bind(tool_y=self._update_tool)
         self.bind(at_position=self._update_tool)
+
+    def _progress_label(self):
+        if not self.points:
+            return "No points"
+        action = "Undo mark" if self.selected_point in self.completed else "Mark done"
+        return (f"Point {self.selected_point + 1} of {len(self.points)}"
+                f"   ·   {len(self.completed)} done\n{action}")
+
+    progress_label = AliasProperty(_progress_label, bind=("points", "selected_point", "completed"))
+
+    def toggle_completed(self):
+        """Only the operator can confirm that the work at this point is done."""
+        i = self.selected_point
+        if not 0 <= i < len(self.points):
+            return
+        if i in self.completed:
+            del self.completed[i]
+        else:
+            self.completed[i] = True
+
+    def new_part(self):
+        """Operator starts the same pattern again: forget marks, go to point one."""
+        if not self.points:
+            return
+        self.completed = {}
+        self.selected_point = 0
 
     def _update_static(self, *args):
         self.scaled_points = [
@@ -115,6 +144,8 @@ class Scene(FloatLayout, StencilView):
                 self._static_group.add(Color(*UNSELECTED_COLOR))
                 arm = 8
                 w = 1
+            if i in self.completed:
+                self._static_group.add(Line(circle=(px, py, 10), width=1.5))
             # Center dot
             self._static_group.add(Ellipse(pos=(px - 3, py - 3), size=(6, 6)))
             # Horizontal arm
