@@ -1,5 +1,6 @@
 import os
 
+from kivy.clock import Clock
 from kivy.app import App
 from kivy.config import Config
 from kivy.resources import resource_add_path
@@ -71,6 +72,19 @@ class MainApp(App):
         # Short synthesized UI click (no audio asset; see dro.utils.tone).
         from dro.utils import tone
         tone.play_tone(880, 40, self.formats.volume)
+
+    def buzz(self):
+        """Low tone: that press did nothing."""
+        from dro.utils import tone
+        tone.play_tone(180, 300, self.formats.volume)
+
+    def chime(self):
+        """Three rising notes: the whole job is done."""
+        from dro.utils import tone
+        for i, freq in enumerate((660, 880, 1320)):
+            ms = 450 if i == 2 else 140
+            Clock.schedule_once(
+                lambda _, f=freq, m=ms: tone.play_tone(f, m, self.formats.volume), 0.08 + 0.15 * i)
 
     @staticmethod
     def load_help(help_file_name):

@@ -72,12 +72,27 @@ class Scene(FloatLayout, StencilView):
             self.selected_point = (self.selected_point + delta) % len(self.points)
 
     def done_and_next(self):
-        """Operator confirms the work at this point and moves to the next one."""
+        """Operator confirms the work at this point; select the next unmarked one.
+
+        Sounds: a chime when this press finishes the last point, a buzz when the
+        point was already marked and the press therefore marked nothing.
+        """
         i = self.selected_point
-        if not 0 <= i < len(self.points):
+        count = len(self.points)
+        if not 0 <= i < count:
             return
-        self.completed[i] = True
-        self.step(1)
+        fresh = i not in self.completed
+        if fresh:
+            self.completed[i] = True
+        for step in range(1, count):
+            following = (i + step) % count
+            if following not in self.completed:
+                self.selected_point = following
+                break
+        if not fresh:
+            self.app.buzz()
+        elif len(self.completed) == count:
+            self.app.chime()
 
     def new_part(self):
         """Operator starts the same pattern again: forget marks, go to point one."""

@@ -14,20 +14,41 @@ def circle(tmp_path, monkeypatch):
     return CirclePatternDispatcher(origin_x=3, origin_y=-2, diameter=10, holes_count=4)
 
 
-def test_done_and_next_marks_then_advances_and_never_unmarks():
+def _marking_scene(count, **kwargs):
     from dro.components.plot.scene import Scene
 
-    scene = SimpleNamespace(selected_point=0, points=[(0, 0), (0, 0)], completed={})
-    scene.step = lambda delta: Scene.step(scene, delta)
-    Scene.done_and_next(scene)
-    assert scene.selected_point == 1 and scene.completed == {0: True}
-    assert "1 done" in Scene._progress_label(scene)
-    Scene.done_and_next(scene)
-    Scene.done_and_next(scene)                  # already done: just moves on
-    assert scene.selected_point == 1 and scene.completed == {0: True, 1: True}
-    scene.points = []
-    Scene.done_and_next(scene)
-    assert scene.selected_point == 1
+    scene = SimpleNamespace(selected_point=0, points=[(0, 0)] * count, completed={},
+                            app=Mock(), **kwargs)
+    return scene, lambda: Scene.done_and_next(scene)
+
+
+def test_done_and_next_skips_marked_points_and_chimes_once_at_the_end():
+    scene, press = _marking_scene(4)
+    scene.completed = {1: True, 2: True}
+    press()
+    assert scene.selected_point == 3 and scene.app.mock_calls == []
+    press()                                     # the last unmarked one
+    assert set(scene.completed) == {0, 1, 2, 3} and scene.selected_point == 3
+    scene.app.chime.assert_called_once()
+    scene.app.buzz.assert_not_called()
+
+
+def test_done_on_a_marked_point_buzzes_and_moves_to_unmarked_work():
+    scene, press = _marking_scene(3)
+    scene.completed = {0: True, 1: True}
+    press()
+    assert scene.selected_point == 2 and set(scene.completed) == {0, 1}
+    scene.app.buzz.assert_called_once()
+    scene.completed = {0: True, 1: True, 2: True}
+    press()
+    assert scene.selected_point == 2 and scene.app.buzz.call_count == 2
+    scene.app.chime.assert_not_called()
+
+
+def test_done_and_next_on_an_empty_pattern_is_silent():
+    scene, press = _marking_scene(0)
+    press()
+    assert scene.selected_point == 0 and not scene.completed and scene.app.mock_calls == []
 
 
 def test_new_geometry_or_plane_clears_marks(tmp_path, monkeypatch):
