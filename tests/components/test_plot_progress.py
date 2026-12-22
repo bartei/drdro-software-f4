@@ -114,3 +114,36 @@ def test_new_part_on_empty_pattern_does_nothing():
     Scene.new_part(scene)
     assert vars(scene) == before
     assert scene.app.mock_calls == []
+
+
+# ── holding a done row removes that one mark ─────────────────────────
+def _held_row(monkeypatch, *, state="down", index_now=1, travelled=0.0):
+    from dro.components.plot import hole_table
+    HoleRow = hole_table.HoleRow
+    monkeypatch.setattr(hole_table, "dp", lambda v: v)   # real dp needs a window
+
+    table = Mock()
+    row = SimpleNamespace(table=table, state=state, index=index_now, _hold=object(),
+                          travel=lambda touch: travelled)
+    HoleRow._held(row, object(), 1)
+    return table
+
+
+def test_holding_still_unmarks_the_pressed_row(monkeypatch):
+    _held_row(monkeypatch).unmark.assert_called_once_with(1)
+
+
+@pytest.mark.parametrize("changed", [{"state": "normal"}, {"index_now": 5}, {"travelled": 200.0}])
+def test_release_recycle_or_drag_does_not_unmark(monkeypatch, changed):
+    _held_row(monkeypatch, **changed).unmark.assert_not_called()
+
+
+def test_unmark_removes_one_mark_and_selects_it():
+    from dro.components.plot.hole_table import HoleTable
+
+    scene = SimpleNamespace(completed={0: True, 2: True}, selected_point=0)
+    table = SimpleNamespace(float_view=SimpleNamespace(scene_canvas=scene), app=Mock())
+    HoleTable.unmark(table, 2)
+    assert scene.completed == {0: True} and scene.selected_point == 2
+    HoleTable.unmark(table, 1)                  # not marked: nothing happens
+    assert scene.completed == {0: True} and scene.selected_point == 2
