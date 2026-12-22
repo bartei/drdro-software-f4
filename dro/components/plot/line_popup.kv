@@ -1,7 +1,7 @@
-#: import NumberItem dro.components.widgets.number_item
+#: import number_item dro.components.widgets.number_item
 
 <LinePopup>:
-    title: "Line Pattern Parameters"
+    title: "Line Pattern Parameters (" + ("mm" if app.formats.current_format == "MM" else "in") + ")"
     size_hint: 0.8, 0.8
     auto_dismiss: False
 
@@ -11,22 +11,26 @@
             cols: 1
             spacing: 1
             size_hint_y: None
-            NumberItem:
+            LengthItem:
                 name: "Start X"
-                value: root.ref.origin_x
-                on_value: root.ref.origin_x = self.value
-            NumberItem:
+                factor: app.formats.factor
+                mm: root.ref.origin_x
+                on_mm: root.ref.origin_x = self.mm
+            LengthItem:
                 name: "Start Y"
-                value: root.ref.origin_y
-                on_value: root.ref.origin_y = self.value
-            NumberItem:
+                factor: app.formats.factor
+                mm: root.ref.origin_y
+                on_mm: root.ref.origin_y = self.mm
+            LengthItem:
                 name: "End X"
-                value: root.ref.end_x
-                on_value: root.ref.end_x = self.value
-            NumberItem:
+                factor: app.formats.factor
+                mm: root.ref.end_x
+                on_mm: root.ref.end_x = self.mm
+            LengthItem:
                 name: "End Y"
-                value: root.ref.end_y
-                on_value: root.ref.end_y = self.value
+                factor: app.formats.factor
+                mm: root.ref.end_y
+                on_mm: root.ref.end_y = self.mm
             NumberItem:
                 name: "Holes Count"
                 value: root.ref.holes_count

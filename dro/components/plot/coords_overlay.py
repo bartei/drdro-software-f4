@@ -69,17 +69,21 @@ class CoordsOverlay(BoxLayout):
         h_idx = int(self.plane_h_index)
         v_idx = int(self.plane_v_index)
 
+        # Selected points arrive in mm; axis positions are already in display units.
+        factor = float(self.app.formats.factor)
+        places = 3 if self.app.formats.current_format == "MM" else 4
+        x, y = self.selected_x * factor, self.selected_y * factor
+
         for i, axis, lbl in self._tool_labels:
-            pos = axis.scaledPosition
-            text = f"{axis.axis_name}: {pos:0.3f}"
+            text = f"{axis.axis_name}: {axis.scaledPosition:0.{places}f}"
             if lbl.text != text:
                 lbl.text = text
 
         for i, axis, lbl in self._sel_labels:
             if i == h_idx:
-                text = f"{axis.axis_name}: {self.selected_x:0.3f}"
+                text = f"{axis.axis_name}: {x:0.{places}f}"
             elif i == v_idx:
-                text = f"{axis.axis_name}: {self.selected_y:0.3f}"
+                text = f"{axis.axis_name}: {y:0.{places}f}"
             else:
                 text = f"{axis.axis_name}: --"
             if lbl.text != text:
@@ -88,9 +92,9 @@ class CoordsOverlay(BoxLayout):
         for i, axis, lbl in self._dtg_labels:
             tool_pos = axis.scaledPosition
             if i == h_idx:
-                text = f"{axis.axis_name}: {self.selected_x - tool_pos:0.3f}"
+                text = f"{axis.axis_name}: {x - tool_pos:0.{places}f}"
             elif i == v_idx:
-                text = f"{axis.axis_name}: {self.selected_y - tool_pos:0.3f}"
+                text = f"{axis.axis_name}: {y - tool_pos:0.{places}f}"
             else:
                 text = f"{axis.axis_name}: --"
             if lbl.text != text:

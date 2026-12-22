@@ -86,13 +86,14 @@
           help_file: "display_font.md"
           on_font_path: app.formats.font_name = self.font_path
 
-        NumberItem:
+        LengthItem:
           # Plot view only — the coordbar positioning aid uses the per-axis
           # In-Position Tolerance on each Axis screen.
-          name: "Plot Position Tolerance (mm)"
-          value: root.formats.position_tolerance
+          name: "Plot Position Tolerance (%s)" % ("mm" if app.formats.current_format == "MM" else "in")
+          factor: app.formats.factor
+          mm: root.formats.position_tolerance
           help_file: "position_tolerance.md"
-          on_value: root.formats.position_tolerance = self.value
+          on_mm: root.formats.position_tolerance = self.mm
 
         NumberItem:
           name: "Positioning Aid Range (mm)"
