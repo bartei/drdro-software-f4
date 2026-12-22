@@ -9,7 +9,9 @@ marked in one tab is marked in every tab that shows it, in any order.
 
 Session only and pure: no Kivy, no device access.
 """
-from dro.utils.dxf_holes import HoleSet, group_by_diameter
+import math
+
+from dro.utils.dxf_holes import TOLERANCE_MM, HoleSet, group_by_diameter
 
 # Duplicates and skipped groups listed before the rest are only counted.
 REPORT_LINES = 50
@@ -82,6 +84,43 @@ def ordered(count: int, picked) -> list[int]:
     """Tapped holes first, in tap order; the others keep their order after them."""
     picked = list(dict.fromkeys(picked))
     return picked + [i for i in range(count) if i not in picked]
+
+
+def closest(here, there) -> tuple:
+    """Rank the next hole by straight-line distance."""
+    return (round(math.dist(here, there), 6),)
+
+
+def same_axis(here, there) -> tuple:
+    """Rank the next hole to move one axis only: first hold X, then hold Y;
+    the nearer of equals wins."""
+    return (abs(there[0] - here[0]) > TOLERANCE_MM,
+            abs(there[1] - here[1]) > TOLERANCE_MM,
+            *closest(here, there))
+
+
+def path(points, rank, picked=(), groups=None) -> list[int]:
+    """Greedy drilling order: from each hole go to the best ranked one left.
+
+    It continues from the last of the `picked` holes, or starts at the hole
+    nearest the datum. With `groups` (one tool number per point) a tool's holes
+    are finished before the next tool's. Greedy, so not the shortest route.
+    """
+    order = list(dict.fromkeys(picked))
+    left = [i for i in range(len(points)) if i not in order]
+    while left:
+        choices = left
+        if groups:
+            tool = groups[order[-1]] if order else None
+            if all(groups[i] != tool for i in left):
+                tool = min(groups[i] for i in left)
+            choices = [i for i in left if groups[i] == tool]
+        here = points[order[-1]] if order else (0.0, 0.0)
+        by = rank if order else closest
+        best = min(choices, key=lambda i: (by(here, points[i]), i))
+        order.append(best)
+        left.remove(best)
+    return order
 
 
 # ---------------------------------------------------------------- review text

@@ -86,3 +86,18 @@ def test_wheel_is_ignored_under_a_popup_or_on_another_screen(monkeypatch):
 
 def test_wheel_over_the_hole_table_scrolls_it_without_zooming(monkeypatch):
     assert _wheel(monkeypatch, table=True) == []
+
+
+# ── a load chooses a zoom that shows the holes ───────────────────────
+@pytest.mark.parametrize("points, zoom", [
+    ([(100, 0), (-50, 20)], 300 * 0.85 / 100),     # width limits
+    ([(10, -80)], 200 * 0.85 / 80),                # height limits, either sign
+    ([(0, 0)], 1.0),
+    ([], 1.0),
+    ([(1e6, 0)], 0.125),                           # held in range
+    ([(0.01, 0)], 50.0),
+])
+def test_fit_zoom_shows_the_farthest_point(points, zoom):
+    from dro.components.plot.float_view import fit_zoom
+
+    assert fit_zoom(points, 600, 400) == pytest.approx(zoom)

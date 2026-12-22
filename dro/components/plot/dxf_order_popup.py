@@ -16,8 +16,9 @@ class DxfOrderPopup(Popup):
     accepted = ObjectProperty(None)
     heading = StringProperty("")
 
-    def __init__(self, points, **kwargs):
+    def __init__(self, points, groups=None, **kwargs):
         self.points = list(points)
+        self.groups = groups    # tool number per point, when the tab mixes sizes
         self.base = list(range(len(self.points)))  # order of the untapped holes
         self.picked: list[int] = []
         super().__init__(**kwargs)
@@ -38,6 +39,18 @@ class DxfOrderPopup(Popup):
         if self.picked:
             self.picked.pop()
             self._show()
+
+    def auto(self):
+        self._sort(dxf_job.same_axis)
+
+    def closest(self):
+        self._sort(dxf_job.closest)
+
+    def _sort(self, rank):
+        """Tapped holes stay first; the rest follow from the last of them."""
+        self.base = dxf_job.path(self.points, rank, self.picked, self.groups)
+        self.picked = []
+        self._show()
 
     def reverse(self):
         self.base = self.order[::-1]

@@ -14,20 +14,41 @@ def circle(tmp_path, monkeypatch):
     return CirclePatternDispatcher(origin_x=3, origin_y=-2, diameter=10, holes_count=4)
 
 
-def test_done_and_next_marks_then_advances_and_never_unmarks():
+def _marking_scene(count, **kwargs):
     from dro.components.plot.scene import Scene
 
-    scene = SimpleNamespace(selected_point=0, points=[(0, 0), (0, 0)], completed={})
-    scene.step = lambda delta: Scene.step(scene, delta)
-    Scene.done_and_next(scene)
-    assert scene.selected_point == 1 and scene.completed == {0: True}
-    assert "1 done" in Scene._progress_label(scene)
-    Scene.done_and_next(scene)
-    Scene.done_and_next(scene)                  # already done: just moves on
-    assert scene.selected_point == 1 and scene.completed == {0: True, 1: True}
-    scene.points = []
-    Scene.done_and_next(scene)
-    assert scene.selected_point == 1
+    scene = SimpleNamespace(selected_point=0, points=[(0, 0)] * count, completed={},
+                            app=Mock(), **kwargs)
+    return scene, lambda: Scene.done_and_next(scene)
+
+
+def test_done_and_next_skips_marked_points_and_chimes_once_at_the_end():
+    scene, press = _marking_scene(4)
+    scene.completed = {1: True, 2: True}
+    press()
+    assert scene.selected_point == 3 and scene.app.mock_calls == []
+    press()                                     # the last unmarked one
+    assert set(scene.completed) == {0, 1, 2, 3} and scene.selected_point == 3
+    scene.app.chime.assert_called_once()
+    scene.app.buzz.assert_not_called()
+
+
+def test_done_on_a_marked_point_buzzes_and_moves_to_unmarked_work():
+    scene, press = _marking_scene(3)
+    scene.completed = {0: True, 1: True}
+    press()
+    assert scene.selected_point == 2 and set(scene.completed) == {0, 1}
+    scene.app.buzz.assert_called_once()
+    scene.completed = {0: True, 1: True, 2: True}
+    press()
+    assert scene.selected_point == 2 and scene.app.buzz.call_count == 2
+    scene.app.chime.assert_not_called()
+
+
+def test_done_and_next_on_an_empty_pattern_is_silent():
+    scene, press = _marking_scene(0)
+    press()
+    assert scene.selected_point == 0 and not scene.completed and scene.app.mock_calls == []
 
 
 def test_new_geometry_or_plane_clears_marks(tmp_path, monkeypatch):
@@ -38,6 +59,7 @@ def test_new_geometry_or_plane_clears_marks(tmp_path, monkeypatch):
     view = SimpleNamespace(scene_canvas=scene, active_pattern="line",
                            line_pattern=SimpleNamespace(points=[(1, 2)]),
                            plane_pairs=[(0, 2)], _plane_index=0, plane_h_index=0, plane_v_index=1,
+                           request_fit=lambda: None,
                            app=SimpleNamespace(axes=[SimpleNamespace(axis_name=n) for n in "XYZ"]))
     FloatView.update_active_points(view)
     assert scene.selected_point == 0 and not scene.completed
@@ -92,3 +114,36 @@ def test_new_part_on_empty_pattern_does_nothing():
     Scene.new_part(scene)
     assert vars(scene) == before
     assert scene.app.mock_calls == []
+
+
+# ── holding a done row removes that one mark ─────────────────────────
+def _held_row(monkeypatch, *, state="down", index_now=1, travelled=0.0):
+    from dro.components.plot import hole_table
+    HoleRow = hole_table.HoleRow
+    monkeypatch.setattr(hole_table, "dp", lambda v: v)   # real dp needs a window
+
+    table = Mock()
+    row = SimpleNamespace(table=table, state=state, index=index_now, _hold=object(),
+                          travel=lambda touch: travelled)
+    HoleRow._held(row, object(), 1)
+    return table
+
+
+def test_holding_still_unmarks_the_pressed_row(monkeypatch):
+    _held_row(monkeypatch).unmark.assert_called_once_with(1)
+
+
+@pytest.mark.parametrize("changed", [{"state": "normal"}, {"index_now": 5}, {"travelled": 200.0}])
+def test_release_recycle_or_drag_does_not_unmark(monkeypatch, changed):
+    _held_row(monkeypatch, **changed).unmark.assert_not_called()
+
+
+def test_unmark_removes_one_mark_and_selects_it():
+    from dro.components.plot.hole_table import HoleTable
+
+    scene = SimpleNamespace(completed={0: True, 2: True}, selected_point=0)
+    table = SimpleNamespace(float_view=SimpleNamespace(scene_canvas=scene), app=Mock())
+    HoleTable.unmark(table, 2)
+    assert scene.completed == {0: True} and scene.selected_point == 2
+    HoleTable.unmark(table, 1)                  # not marked: nothing happens
+    assert scene.completed == {0: True} and scene.selected_point == 2
