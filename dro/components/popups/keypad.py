@@ -75,9 +75,6 @@ class Keypad(Popup):
         layout.add_widget(row4)
 
         self.add_widget(layout)
-        # Bind the keyboard to this widget
-        self._keyboard = Window._system_keyboard
-        self._keyboard.bind(on_key_down=self._on_keyboard_down)
         self.callback_fn = None
 
     @staticmethod
@@ -123,9 +120,13 @@ class Keypad(Popup):
         self.app.beep()
         return super().on_touch_down(touch)
 
-    def _keyboard_closed(self):
-        self._keyboard.unbind(on_key_down=self._on_keyboard_down)
-        self._keyboard = None
+    # The system keyboard outlives the popup, and release() does not detach handlers from it.
+    # Listen only while open: every way of closing goes through dismiss(), which fires on_dismiss.
+    def on_pre_open(self):
+        Window._system_keyboard.bind(on_key_down=self._on_keyboard_down)
+
+    def on_dismiss(self):
+        Window._system_keyboard.unbind(on_key_down=self._on_keyboard_down)
 
     def _on_keyboard_down(self, keyboard, keycode, text, modifiers):
         log.debug("keypad key: keycode=%s text=%s modifiers=%s", keycode, text, modifiers)
@@ -186,14 +187,12 @@ class Keypad(Popup):
             else:
                 setattr(self.container, self.set_method, value)
 
-            self._keyboard.release()
             self.dismiss()
         except (ValueError, TypeError, AttributeError) as e:
             log.error(str(e))
             return
 
     def cancel(self, *args, **kwargs):
-        self._keyboard.release()
         self.dismiss()
 
     def dot_key(self, *args):
