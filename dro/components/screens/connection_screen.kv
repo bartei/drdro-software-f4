@@ -11,6 +11,23 @@
     padding: 10
     ScreenHeader:
       text: "Connection"
+    # Fixed under Back, so Apply and its outcome never scroll out of sight.
+    BoxLayout:
+      size_hint_y: None
+      height: 90
+      spacing: 10
+      Label:
+        text: root.status_text
+        text_size: self.size
+        halign: "left"
+        valign: "middle"
+        font_size: app.formats.font_size
+      Button:
+        size_hint_x: None
+        width: 250
+        text: "Apply & Reconnect"
+        font_size: app.formats.font_size
+        on_release: root.apply()
     ScrollView:
       GridLayout:
         cols: 1
@@ -38,6 +55,7 @@
         TitleItem:
           name: "Ethernet (TCP)"
         StringItem:
+          id: host_item
           name: "Board IP"
           value: root.host
           disabled: root.transport != "tcp"
@@ -51,6 +69,7 @@
         TitleItem:
           name: "RS-485 (Serial)"
         StringItem:
+          id: serial_item
           name: "Serial Port"
           value: root.serial_port
           disabled: root.transport != "serial"
@@ -68,14 +87,3 @@
           integer: True
           value: root.refresh_hz
           on_value: root.refresh_hz = self.value
-
-        TitleItem:
-          name: "Apply"
-        ButtonItem:
-          name: "Apply & Reconnect"
-          value: "Apply"
-          on_release: root.apply()
-        StringItem:
-          name: "Status"
-          value: root.status_text
-          disabled: True

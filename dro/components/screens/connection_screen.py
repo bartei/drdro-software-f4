@@ -126,6 +126,12 @@ class ConnectionScreen(Screen):
 
     def apply(self):
         """Persist the settings and rebuild the live link + poll rate."""
+        # A button release can run before the text field loses focus: read the fields now.
+        for item_id in ("host_item", "serial_item"):
+            item = self.ids.get(item_id)
+            if item is not None:
+                item.commit()
+        self.host = self.host.strip()
         self._save_to_config()
         board = self.app.board
         board.reconfigure(
