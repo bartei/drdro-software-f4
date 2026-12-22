@@ -231,3 +231,11 @@ def test_unreadable_files_are_refused(data):
 def test_non_utf8_layer_name():
     data = dxf(circle(0, 0, 1, "BOHRUNG")).replace(b"BOHRUNG", b"L\xf6cher")
     assert parse_dxf(data).layers == ["Löcher"]
+
+
+@pytest.mark.parametrize("name", ["six_hole_mm.dxf", "six_hole_in.dxf"])
+def test_crlf_line_endings_read_the_same(name):
+    """CAD programs write CRLF; the fixtures are stored with LF."""
+    lf = (FIXTURES / name).read_bytes()
+    assert b"\r" not in lf
+    assert parse_dxf(lf.replace(b"\n", b"\r\n")) == parse_dxf(lf)
