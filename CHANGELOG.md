@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v1.8.4 (2026-12-22)
+
+### Bug Fixes
+
+- **connection**: Keep typed text and keep Apply in view
+  ([`0ae09bf`](https://github.com/bartei/drdro-software-f4/commit/0ae09bfd7bfa2f89f7226b66b9ddcdc630c2fffd))
+
+- **dro**: Keep the speed readout one width
+  ([`3064733`](https://github.com/bartei/drdro-software-f4/commit/3064733e72512f18e94a80e32a2b3b8b5c5c8b58))
+
+- **plot**: Keep spindle axes out of the plane cycle
+  ([`bd3c391`](https://github.com/bartei/drdro-software-f4/commit/bd3c391d0eaaa0148cd8053c6819a285a2b86e3d))
+
+- **plot**: Make the zoom step a setting, default 25%
+  ([`3965230`](https://github.com/bartei/drdro-software-f4/commit/39652309f9a95b3786a18fad8892af2d063f5512))
+
+
 ## v1.8.3 (2026-12-22)
 
 ### Bug Fixes
