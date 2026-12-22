@@ -39,6 +39,13 @@ from kivy.logger import Logger
 log = Logger.getChild(__name__)
 
 
+def _same_value(actual: str | None, wanted) -> bool:
+    try:
+        return actual is not None and float(actual) == float(wanted)
+    except (TypeError, ValueError):
+        return False
+
+
 def map_sta(resp: Response) -> dict:
     """Map an `sta` response to the legacy `fast_data_values` dict the dispatchers consume.
 
@@ -362,11 +369,16 @@ class Board(EventDispatcher):
         self.scale_count = n
 
     # ── write / read facade used by the dispatchers ─────────────────
+    # A `set` the board refused or never confirmed. `write_error` is the text for the
+    # operator; `write_rejections` tells dispatchers to show the board's value again.
+    write_error = StringProperty("", force_dispatch=True)
+    write_rejections = NumericProperty(0)
+
     def write(self, name: str, value, idx: int | None = None) -> None:
         """Fire-and-forget live `set` (no flash save). No-op when disconnected."""
         if not self.connected:
             return
-        self._spawn(self.connection.set(name, value, idx))
+        self._spawn(self._checked_set(name, value, idx))
 
     def write_persisted(self, name: str, value, idx: int | None = None) -> None:
         """Live `set` + debounced flash `save` — for board-owned settings on UI change."""
@@ -375,8 +387,39 @@ class Board(EventDispatcher):
         self._spawn(self._set_then_save(name, value, idx))
 
     async def _set_then_save(self, name: str, value, idx: int | None) -> None:
-        await self.connection.set(name, value, idx)
-        self._schedule_save()
+        if await self._checked_set(name, value, idx):
+            self._schedule_save()
+
+    async def _checked_set(self, name: str, value, idx: int | None = None) -> bool:
+        """`set`, and if the board did not take it, say so and re-read the value."""
+        connection = self.connection
+        r = await connection.set(name, value, idx)
+        if r is None or r:
+            return True
+        if r.error == "unknown variable":       # older firmware: nothing to correct
+            log.warning("Board does not know '%s'", name)
+            return False
+        fresh = await connection.get(name)
+        if connection is not self.connection:
+            return False
+        actual = fresh.text(name) if fresh else None
+        if actual is not None and idx is not None:
+            parts = actual.split(",")
+            actual = parts[idx] if idx < len(parts) else None
+        if not r.error and _same_value(actual, value):
+            return True                         # only the reply was lost
+        if fresh and self._settings is not None:
+            self._settings.values[name] = fresh.values.get(name)
+        where = name if idx is None else f"{name} {idx}"
+        reason = f"refused: {r.error}" if r.error else "not confirmed"
+        kept = f" It still has {actual}." if actual is not None else ""
+        self.report_write_error(f"{where} = {value} was {reason}.{kept}")
+        self.write_rejections += 1
+        return False
+
+    def report_write_error(self, text: str) -> None:
+        log.warning("Board write: %s", text)
+        self.write_error = text
 
     def _schedule_save(self) -> None:
         if self._save_task and not self._save_task.done():

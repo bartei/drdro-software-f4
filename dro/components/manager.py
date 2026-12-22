@@ -93,6 +93,10 @@ class Manager(ScreenManager):
         self.add_widget(PlotScreen(name="plot"))
         self.current = "home"
 
+        from dro.components.popups.write_error import WriteErrorPopup
+        self.write_errors = WriteErrorPopup()
+        self.app.board.bind(write_error=lambda board, text: self.write_errors.show(text))
+
     def set_previous(self, instance, value):
         self.previous.append(value)
         log.info(f"Previous history: {self.previous}")

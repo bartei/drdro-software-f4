@@ -204,6 +204,7 @@ class ProfileManager:
             log.warning("Board disconnected — board settings not pushed")
             return False
         conn = self.board.connection
+        refused = []
         for name, value in board_section.items():
             if name not in BOARD_PERSISTED_VARS:
                 log.warning(f"Skipping unknown board variable '{name}'")
@@ -212,11 +213,18 @@ class ProfileManager:
                 continue
             if isinstance(value, list):
                 for idx, v in enumerate(value):
-                    await conn.set(name, v, idx)
+                    r = await conn.set(name, v, idx)
+                    if r is not None and not r:
+                        refused.append(f"{name} {idx} ({r.error or 'no reply'})")
             else:
-                await conn.set(name, value)
+                r = await conn.set(name, value)
+                if r is not None and not r:
+                    refused.append(f"{name} ({r.error or 'no reply'})")
         r = await conn.save()
-        return bool(r)
+        if refused:
+            self.board.report_write_error(
+                "Profile settings the board did not take: " + ", ".join(refused))
+        return bool(r) and not refused
 
     async def restore_board_settings(self, board_section: dict) -> int:
         """Push back any board values that differ from `board_section` (a prior

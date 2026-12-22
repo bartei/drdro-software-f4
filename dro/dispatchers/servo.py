@@ -73,6 +73,7 @@ class ServoDispatcher(SavingDispatcher):
         self.board.bind(connected=self.on_connected)
         self.board.bind(connected=self.update_positions)
         self.board.bind(update_tick=self.on_update_tick)
+        self.board.bind(write_rejections=self._on_write_rejected)
 
         # Property bindings
         self.bind(divisions=self.update_positions)
@@ -144,6 +145,9 @@ class ServoDispatcher(SavingDispatcher):
                 self.indexSpeed = float(v)
         finally:
             self._syncing = False
+
+    def _on_write_rejected(self, *args):
+        self._sync_from_board()             # show what the board actually has
 
     def on_connected(self, instance, value):
         try:

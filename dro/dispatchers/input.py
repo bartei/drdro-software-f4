@@ -69,6 +69,7 @@ class InputDispatcher(SavingDispatcher):
         # Bindings
         self.board.bind(update_tick=self._on_update_tick)
         self.board.bind(connected=self._on_connected)
+        self.board.bind(write_rejections=self._on_connected)
         self.bind(position=self._update_scaled_value)
         self.bind(ratioNum=self._update_scaled_value)
         self.bind(ratioDen=self._update_scaled_value)
