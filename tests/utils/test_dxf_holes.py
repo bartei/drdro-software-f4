@@ -236,3 +236,11 @@ def test_crlf_line_endings_read_the_same(name):
     lf = (FIXTURES / name).read_bytes()
     assert b"\r" not in lf
     assert parse_dxf(lf.replace(b"\n", b"\r\n")) == parse_dxf(lf)
+
+
+@pytest.mark.parametrize("entity", [
+    circle(1e308, 0, 1), circle(0, -1e308, 1), circle(0, 0, 1e308),
+    lwpolyline([(1e308, 0), (-1e308, 0), (0, 1e308)])])
+def test_an_absurd_coordinate_is_skipped_not_a_crash(entity):
+    found = holes_of(entity, circle(1, 2, 3), units="m")
+    assert len(found.holes) == 1
