@@ -1,0 +1,41 @@
+# Two by two grid squares, and a crosshair circle a little off the middle of one.
+# `left`, `bottom` and `unit` (one square) place the grid in the widget's centre.
+<PlotIcon>:
+    unit: min(self.width, self.height) * 0.31
+    left: self.center_x - self.unit
+    bottom: self.center_y - self.unit
+    # target: right of and above the middle of the upper right square
+    tx: self.left + 1.62 * self.unit
+    ty: self.bottom + 1.60 * self.unit
+    canvas:
+        Color:
+            rgba: self.color[:3] + [0.55]
+        Line:
+            width: 1
+            points: [self.left, self.bottom, self.left + 2 * self.unit, self.bottom]
+        Line:
+            width: 1
+            points: [self.left, self.bottom + self.unit, self.left + 2 * self.unit, self.bottom + self.unit]
+        Line:
+            width: 1
+            points: [self.left, self.bottom + 2 * self.unit, self.left + 2 * self.unit, self.bottom + 2 * self.unit]
+        Line:
+            width: 1
+            points: [self.left, self.bottom, self.left, self.bottom + 2 * self.unit]
+        Line:
+            width: 1
+            points: [self.left + self.unit, self.bottom, self.left + self.unit, self.bottom + 2 * self.unit]
+        Line:
+            width: 1
+            points: [self.left + 2 * self.unit, self.bottom, self.left + 2 * self.unit, self.bottom + 2 * self.unit]
+        Color:
+            rgba: self.color
+        Line:
+            width: max(self.unit / 14, 1.2)
+            circle: self.tx, self.ty, 0.34 * self.unit
+        Line:
+            width: max(self.unit / 18, 1)
+            points: [self.tx - 0.55 * self.unit, self.ty, self.tx + 0.55 * self.unit, self.ty]
+        Line:
+            width: max(self.unit / 18, 1)
+            points: [self.tx, self.ty - 0.55 * self.unit, self.tx, self.ty + 0.55 * self.unit]

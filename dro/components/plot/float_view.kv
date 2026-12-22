@@ -1,6 +1,7 @@
 #: import Scene dro.components.plot.scene
 #: import CoordsOverlay dro.components.plot.coords_overlay
 #: import HoleTable dro.components.plot.hole_table
+#: import DxfBar dro.components.plot.dxf_bar
 <FloatView>:
     scene_canvas: scene_canvas
 
@@ -69,5 +70,32 @@
         float_view: root
         size_hint: None, None
         width: root.column_width
-        height: max(previous_point.y - 8 - (root.y + 10), 0)
+        height: max(previous_point.y - 8 - self.y, 0)
+        pos: root.right - self.width - 10, dxf_bar.top + (6 if dxf_bar.shown else 0)
+
+    DxfBar:
+        id: dxf_bar
+        float_view: root
+        size_hint: None, None
+        width: root.column_width
+        pos: root.right - self.width - 10, clear_done.top + 6
+
+    # Order belongs to a DXF import; Clear Done takes the whole row without one.
+    Button:
+        id: order
+        size_hint: None, None
+        size: (root.column_width - 8) / 2 if dxf_bar.shown else 0, 48
+        pos: root.right - root.column_width - 10, root.y + 10
+        opacity: 1 if dxf_bar.shown else 0
+        disabled: not dxf_bar.shown
+        text: "Order"
+        on_release: dxf_bar.set_order()
+
+    Button:
+        id: clear_done
+        size_hint: None, None
+        size: root.column_width - (order.width + 8 if dxf_bar.shown else 0), 48
         pos: root.right - self.width - 10, root.y + 10
+        disabled: not scene_canvas.points
+        text: "Clear Done"
+        on_release: root.clear_done()

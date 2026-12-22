@@ -1,4 +1,5 @@
 #: import ToolbarButton dro.components.toolbars.toolbar_button
+#: import PlotIcon dro.components.widgets.plot_icon.PlotIcon
 #: import LedButton dro.components.toolbars.led_button
 #: import Factory kivy.factory.Factory
 #: import Keypad dro.components.popups.keypad
@@ -34,9 +35,11 @@
     height: self.width if app.formats.show_wizard else 0
     opacity: 1 if app.formats.show_wizard else 0
     disabled: not app.formats.show_wizard
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: ""
     on_press: app.manager.goto("plot")
+    PlotIcon:
+      pos: wizard_button.pos
+      size: wizard_button.size
+      opacity: 1 if app.formats.show_wizard else 0
 
   ToolbarButton:
     width: root.width

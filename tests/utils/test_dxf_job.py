@@ -103,3 +103,38 @@ def test_review_text_lists_duplicates_and_counts_skipped():
 def test_long_duplicate_list_is_cut_with_a_count():
     found = _found(*[_circle(0, 0, 1, str(n)) for n in range(dxf_job.REPORT_LINES + 8)])
     assert "and 7 more" in dxf_job.report(found, 1, "MM")
+
+
+# ── default drilling orders ──────────────────────────────────────────
+GRID = [(x, y) for x in (10, 30) for y in (10, 20, 30)]      # 0-2 at X10, 3-5 at X30
+
+
+def test_auto_finishes_a_column_before_moving_in_x():
+    assert dxf_job.path(GRID, dxf_job.same_axis) == [0, 1, 2, 5, 4, 3]
+
+
+def test_closest_takes_the_nearer_hole_even_off_axis():
+    points = [(0, 0), (0, 50), (10, 5)]
+    assert dxf_job.path(points, dxf_job.closest) == [0, 2, 1]
+    assert dxf_job.path(points, dxf_job.same_axis) == [0, 1, 2]
+
+
+def test_auto_holds_y_when_no_hole_shares_x():
+    points = [(0, 0), (5, 9), (40, 0.005)]
+    assert dxf_job.path(points, dxf_job.same_axis) == [0, 2, 1]
+
+
+def test_order_continues_from_the_tapped_holes():
+    assert dxf_job.path(GRID, dxf_job.same_axis, picked=[4, 5]) == [4, 5, 3, 0, 1, 2]
+
+
+def test_order_finishes_one_tool_before_the_next():
+    groups = [0, 1, 0, 1, 0, 1]
+    order = dxf_job.path(GRID, dxf_job.closest, groups=groups)
+    assert [groups[i] for i in order] == [0, 0, 0, 1, 1, 1]
+    order = dxf_job.path(GRID, dxf_job.closest, picked=[5], groups=groups)
+    assert [groups[i] for i in order] == [1, 1, 1, 0, 0, 0]
+
+
+def test_order_of_nothing_is_empty():
+    assert dxf_job.path([], dxf_job.closest) == []

@@ -192,3 +192,14 @@ def test_file_list_is_casefolded_with_folders_first(tmp_path):
 def test_table_scrolls_only_as_far_as_the_selected_row(modules, index, scroll_y, wanted):
     from dro.components.plot.hole_table import scroll_to_show
     assert scroll_to_show(index, 10, 40, 160, scroll_y) == pytest.approx(wanted)
+
+
+@pytest.mark.parametrize("name", ["auto", "closest"])
+def test_order_buttons_keep_every_hole(modules, name):
+    from dro.components.plot.dxf_order_popup import DxfOrderPopup
+
+    popup = SimpleNamespace(points=[(30, 0), (10, 0), (20, 0)], groups=None,
+                            base=[0, 1, 2], picked=[], _show=lambda: None)
+    popup._sort = DxfOrderPopup._sort.__get__(popup)
+    getattr(DxfOrderPopup, name)(popup)
+    assert popup.base == [1, 2, 0]

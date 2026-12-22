@@ -64,16 +64,6 @@
     on_release: root.load_menu()
 
   ToolbarButton:
-    # Forget the done marks and start the same holes again
-    size_hint: 1, 1
-    text: "Clear\nDone"
-    halign: "center"
-    # Two lines. From the height, or ToolbarButton's own rule wins.
-    font_size: self.height / 4
-    disabled: not (root.float_view and root.float_view.scene_canvas.points)
-    on_release: root.float_view.clear_done()
-
-  ToolbarButton:
     # Zero Z
     id: zero_z
     size_hint: 1, 1

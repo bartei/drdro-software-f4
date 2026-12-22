@@ -19,6 +19,16 @@
                 valign: "middle"
             Button:
                 size_hint_x: None
+                width: 100
+                text: "Auto"
+                on_release: root.auto()
+            Button:
+                size_hint_x: None
+                width: 100
+                text: "Closest"
+                on_release: root.closest()
+            Button:
+                size_hint_x: None
                 width: 110
                 text: "Undo tap"
                 on_release: root.undo_tap()

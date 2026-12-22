@@ -76,7 +76,7 @@ class FloatView(FloatLayout):
         self._pinch_touches = {}
         self._pinch_distance = 0
         self._fit_wanted = False
-        # A frame later, so the size bar below has taken its height first.
+        # A frame later, so the layout has its final size.
         self._fit_later = Clock.create_trigger(self._fit)
         super().__init__(**kwargs)
         self.bind(size=lambda *_: self._fit_wanted and self._fit_later())
@@ -118,7 +118,7 @@ class FloatView(FloatLayout):
             self.at_position = False
 
     def clear_done(self):
-        """Toolbar "Clear Done": forget all marks and go back to the first point."""
+        """"Clear Done": forget all marks and go back to the first point."""
         self.scene_canvas.new_part()
         if self.dxf_source is not None:
             self.dxf_source.new_part()      # the other sizes too
@@ -204,8 +204,9 @@ class FloatView(FloatLayout):
         self.zoom = fit_zoom(points, width, self.height)
 
     def _on_table(self, x, y):
-        table = self.ids.get("hole_table")
-        return table is not None and not table.disabled and table.collide_point(x, y)
+        """Over the hole table or the size tabs, which scroll for themselves."""
+        widgets = (self.ids.get(name) for name in ("hole_table", "dxf_bar", "order", "clear_done"))
+        return any(w is not None and not w.disabled and w.collide_point(x, y) for w in widgets)
 
     def on_touch_down(self, touch):
         if (not self.collide_point(*touch.pos) or self._on_table(*touch.pos)

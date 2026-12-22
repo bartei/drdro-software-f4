@@ -1,4 +1,4 @@
-"""All and per-size tabs for an imported DXF, between the Plot and its toolbar.
+"""All and per-size tabs for an imported DXF, under the Plot's hole table.
 
 The bar owns the DxfJob and feeds the current tab to FloatView as the "dxf"
 pattern, so Plot selection, distance to go, marks and Clear Done work unchanged.
@@ -71,7 +71,11 @@ class DxfBar(BoxLayout):
             tab.reorder(order)
             self.show()
 
-        DxfOrderPopup(tab.points, accepted=apply).open()
+        groups = None
+        if tab.diameter is None:        # "All": finish one tool before the next
+            sizes = [t for t in self.job.tabs if t.diameter is not None]
+            groups = [next(n for n, t in enumerate(sizes) if hole in t.holes) for hole in tab.holes]
+        DxfOrderPopup(tab.points, groups=groups, accepted=apply).open()
 
     # ---- Scene <-> job
 
