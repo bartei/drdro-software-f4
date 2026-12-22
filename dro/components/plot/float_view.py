@@ -80,6 +80,10 @@ class FloatView(FloatLayout):
             self.at_position = False
 
     def build_plane_pairs(self):
+        """(Re)list the planes, staying on the current one if it is still valid.
+
+        Spindle mode can change after Plot is built, so this runs again on entry
+        and on every plane change."""
         from itertools import combinations
         non_spindle = [
             i for i, a in enumerate(self.app.axes)
@@ -88,14 +92,18 @@ class FloatView(FloatLayout):
         self.plane_pairs = list(combinations(non_spindle, 2))
         if not self.plane_pairs:
             self.plane_pairs = [(0, 1)]
-        self._plane_index = 0
+        current = (self.plane_h_index, self.plane_v_index)
+        self._plane_index = (self.plane_pairs.index(current)
+                             if current in self.plane_pairs else 0)
         self._apply_plane()
 
     def cycle_plane(self, *args):
         log.info(f"cycle_plane called, pairs={self.plane_pairs}, index={self._plane_index}")
-        if not self.plane_pairs:
-            return
-        self._plane_index = (self._plane_index + 1) % len(self.plane_pairs)
+        before = (self.plane_h_index, self.plane_v_index)
+        self.build_plane_pairs()
+        # If the current plane just became invalid, its replacement is the step.
+        if before in self.plane_pairs:
+            self._plane_index = (self._plane_index + 1) % len(self.plane_pairs)
         self._apply_plane()
         log.info(f"plane now: {self.plane_label} (index={self._plane_index})")
 
