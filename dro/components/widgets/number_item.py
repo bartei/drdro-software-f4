@@ -1,5 +1,5 @@
 from kivy.logger import Logger
-from kivy.properties import StringProperty, NumericProperty, BooleanProperty
+from kivy.properties import StringProperty, NumericProperty, BooleanProperty, ObjectProperty
 from dro.components.popups.help_popup import HelpPopup  # noqa: F401
 from kivy.uix.boxlayout import BoxLayout
 
@@ -28,3 +28,25 @@ class NumberItem(BoxLayout):
 
     def on_value(self, instance, value):
         self.validate(value)
+
+
+class LengthItem(NumberItem):
+    """A length stored in mm, shown and typed in the selected display unit."""
+    mm = NumericProperty(0.0)
+    factor = ObjectProperty(1)          # app.formats.factor: display units per mm
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.bind(mm=self._show, factor=self._show, value=self._store)
+        self._show()
+
+    def _shown(self) -> float:
+        return round(float(self.mm * self.factor), 4)
+
+    def _show(self, *args):
+        self.value = self._shown()
+
+    def _store(self, *args):
+        # Only a new entry is stored: writing back the rounded display would drift mm.
+        if self.value != self._shown():
+            self.mm = float(self.value / self.factor)

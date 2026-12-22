@@ -273,12 +273,13 @@ class Board(EventDispatcher):
         if resp.crc_ok:
             self.fast_data_values = map_sta(resp)
             await self._poll_diag()
-            if was_disconnected:
-                await self._refresh_settings()      # cache BEFORE flipping connected
-            self.connected = True
-            self._measure_comm_rate()
+            # Cache BEFORE flipping connected; without a snapshot, retry next poll.
+            if not was_disconnected or await self._refresh_settings():
+                self.connected = True
+                self._measure_comm_rate()
         else:
-            self.connected = self.connection.connected
+            # A bad frame may drop the link, but never establishes one.
+            self.connected = self.connected and self.connection.connected
 
         if not self.connected:
             self.comm_rate = 0.0
@@ -312,7 +313,9 @@ class Board(EventDispatcher):
         if ri.crc_ok:
             self.diag_interval = ri.as_int("diag.interval") or 0
 
-    async def _refresh_settings(self) -> None:
+    async def _refresh_settings(self) -> bool:
+        """Re-read the settings snapshot. False (and no snapshot) if the read failed."""
+        self._settings = None
         r = await self.connection.settings()
         if r.crc_ok:
             self._settings = r
@@ -332,6 +335,7 @@ class Board(EventDispatcher):
         if self.firmware_update_required:
             log.warning("Firmware %s is older than the companion version this software "
                         "needs — prompting for an update", self.firmware_version)
+        return r.crc_ok
 
     def _apply_scale_count(self, n: int) -> None:
         """Grow/shrink the InputDispatcher list to the board's reported scale count.

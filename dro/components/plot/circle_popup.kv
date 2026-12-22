@@ -1,7 +1,7 @@
-#: import NumberItem dro.components.widgets.number_item
+#: import number_item dro.components.widgets.number_item
 
 <CirclePopup>:
-    title: "Circle Pattern Parameters"
+    title: "Circle Pattern Parameters (" + ("mm" if app.formats.current_format == "MM" else "in") + ")"
     size_hint: 0.8, 0.8
     auto_dismiss: False
 
@@ -14,22 +14,25 @@
                 spacing: 1
                 size_hint_y: None
                 height: self.minimum_height
-                NumberItem:
+                LengthItem:
                     name: "Origin X"
-                    value: root.ref.origin_x
-                    on_value: root.ref.origin_x = self.value
-                NumberItem:
+                    factor: app.formats.factor
+                    mm: root.ref.origin_x
+                    on_mm: root.ref.origin_x = self.mm
+                LengthItem:
                     name: "Origin Y"
-                    value: root.ref.origin_y
-                    on_value: root.ref.origin_y = self.value
+                    factor: app.formats.factor
+                    mm: root.ref.origin_y
+                    on_mm: root.ref.origin_y = self.mm
                 NumberItem:
                     name: "Holes Count"
                     value: root.ref.holes_count
                     on_value: root.ref.holes_count = self.value
-                NumberItem:
+                LengthItem:
                     name: "Diameter"
-                    value: root.ref.diameter
-                    on_value: root.ref.diameter = self.value
+                    factor: app.formats.factor
+                    mm: root.ref.diameter
+                    on_mm: root.ref.diameter = self.mm
                 NumberItem:
                     name: "Start Angle"
                     value: root.ref.start_angle
