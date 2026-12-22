@@ -1,6 +1,7 @@
 from kivy.logger import Logger
 from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.modalview import ModalView
 import math
 
 from kivy.properties import BoundedNumericProperty, BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
@@ -186,7 +187,13 @@ class FloatView(FloatLayout):
         self.zoom *= (1.0 + percent / 100.0) ** direction
 
     def on_motion(self, window, etype, event):
-        # will receive all motion events.
+        # Window-wide events: act only for the plot the operator is looking at, not
+        # for a list scrolled in a popup above it or on another screen. A wheel notch
+        # sends "begin" and "end"; count it once.
+        if etype != "begin" or self.app.manager.current != "plot":
+            return
+        if any(isinstance(child, ModalView) for child in Window.children):
+            return
         if self.collide_point(window.mouse_pos[0], window.mouse_pos[1]):
             if event.device == 'mouse' and event.button in ('scrollup', 'scrolldown'):
                 if event.button == 'scrollup':
