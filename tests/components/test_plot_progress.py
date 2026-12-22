@@ -14,23 +14,20 @@ def circle(tmp_path, monkeypatch):
     return CirclePatternDispatcher(origin_x=3, origin_y=-2, diameter=10, holes_count=4)
 
 
-def test_marks_are_explicit_reversible_and_do_not_advance():
+def test_done_and_next_marks_then_advances_and_never_unmarks():
     from dro.components.plot.scene import Scene
 
     scene = SimpleNamespace(selected_point=0, points=[(0, 0), (0, 0)], completed={})
-    Scene.toggle_completed(scene)
-    assert scene.selected_point == 0
-    assert scene.completed == {0: True}
-    assert "Undo mark" in Scene._progress_label(scene)
-    scene.selected_point = 1
-    assert "Mark done" in Scene._progress_label(scene)
-    Scene.toggle_completed(scene)
-    assert len(scene.completed) == 2
-    Scene.toggle_completed(scene)
-    assert scene.completed == {0: True}
+    scene.step = lambda delta: Scene.step(scene, delta)
+    Scene.done_and_next(scene)
+    assert scene.selected_point == 1 and scene.completed == {0: True}
+    assert "1 done" in Scene._progress_label(scene)
+    Scene.done_and_next(scene)
+    Scene.done_and_next(scene)                  # already done: just moves on
+    assert scene.selected_point == 1 and scene.completed == {0: True, 1: True}
     scene.points = []
-    Scene.toggle_completed(scene)
-    assert scene.completed == {0: True}
+    Scene.done_and_next(scene)
+    assert scene.selected_point == 1
 
 
 def test_new_geometry_or_plane_clears_marks(tmp_path, monkeypatch):
@@ -66,7 +63,7 @@ def test_new_part_repeats_an_identical_part(circle):
     for _part in range(2):
         for i in range(6):
             scene.selected_point = i
-            Scene.toggle_completed(scene)
+            scene.completed[scene.selected_point] = True
         assert len(scene.completed) == 6
         Scene.new_part(scene)
         assert scene.completed == {} and scene.selected_point == 0

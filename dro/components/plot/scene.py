@@ -26,6 +26,7 @@ GRID_SPACING = 50  # world-space mm
 
 class Scene(FloatLayout, StencilView):
     zoom = NumericProperty(1.0)
+    offset_x = NumericProperty(0.0)  # px from the widget centre to the visible centre
     points = ListProperty([])
     scaled_points = ListProperty([])
     selected_point = NumericProperty(0)
@@ -46,6 +47,8 @@ class Scene(FloatLayout, StencilView):
         self.canvas.add(self._tool_group)
         self.bind(size=self._update_static)
         self.bind(zoom=self._update_static)
+        self.bind(offset_x=self._update_static)
+        self.bind(offset_x=self._update_tool)
         self.bind(points=self._update_static)
         self.bind(selected_point=self._update_static)
         self.bind(completed=self._update_static)
@@ -59,21 +62,22 @@ class Scene(FloatLayout, StencilView):
     def _progress_label(self):
         if not self.points:
             return "No points"
-        action = "Undo mark" if self.selected_point in self.completed else "Mark done"
-        return (f"Point {self.selected_point + 1} of {len(self.points)}"
-                f"   ·   {len(self.completed)} done\n{action}")
+        return f"Point {self.selected_point + 1} of {len(self.points)}   ·   {len(self.completed)} done"
 
     progress_label = AliasProperty(_progress_label, bind=("points", "selected_point", "completed"))
 
-    def toggle_completed(self):
-        """Only the operator can confirm that the work at this point is done."""
+    def step(self, delta: int):
+        """Select the point `delta` places along, wrapping at both ends."""
+        if self.points:
+            self.selected_point = (self.selected_point + delta) % len(self.points)
+
+    def done_and_next(self):
+        """Operator confirms the work at this point and moves to the next one."""
         i = self.selected_point
         if not 0 <= i < len(self.points):
             return
-        if i in self.completed:
-            del self.completed[i]
-        else:
-            self.completed[i] = True
+        self.completed[i] = True
+        self.step(1)
 
     def new_part(self):
         """Operator starts the same pattern again: forget marks, go to point one."""
@@ -90,7 +94,7 @@ class Scene(FloatLayout, StencilView):
             ] for item in self.points
         ]
 
-        cx = self.width / 2
+        cx = self.width / 2 + self.offset_x
         cy = self.height / 2
 
         self._static_group.clear()
@@ -154,7 +158,7 @@ class Scene(FloatLayout, StencilView):
             self._static_group.add(Line(points=[px, py - arm, px, py + arm], width=w))
 
     def _update_tool(self, *args):
-        cx = self.width / 2
+        cx = self.width / 2 + self.offset_x
         cy = self.height / 2
 
         self._tool_group.clear()
@@ -176,7 +180,7 @@ class Scene(FloatLayout, StencilView):
         ))
 
     def on_touch_up(self, touch):
-        touch_x = touch.x - self.width / 2
+        touch_x = touch.x - self.width / 2 - self.offset_x
         touch_y = touch.y - self.height / 2
 
         for i, p in enumerate(self.scaled_points):

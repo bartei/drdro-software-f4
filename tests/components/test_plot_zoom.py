@@ -56,7 +56,7 @@ def test_zoom_is_held_in_range(asked, held):
 
 
 # ── the wheel only zooms the plot the operator is looking at ─────────
-def _wheel(monkeypatch, *, screen="plot", popup=False, etype="begin"):
+def _wheel(monkeypatch, *, screen="plot", popup=False, table=False, etype="begin"):
     from dro.components.plot import float_view
 
     class Modal:                   # a real ModalView needs a window
@@ -67,7 +67,8 @@ def _wheel(monkeypatch, *, screen="plot", popup=False, etype="begin"):
     monkeypatch.setattr(float_view, "Window", SimpleNamespace(children=children))
     steps = []
     view = SimpleNamespace(app=SimpleNamespace(manager=SimpleNamespace(current=screen)),
-                           collide_point=lambda *a: True, zoom_step=steps.append)
+                           collide_point=lambda *a: True, zoom_step=steps.append,
+                           _on_table=lambda *a: table)
     window = SimpleNamespace(mouse_pos=(1, 1))
     event = SimpleNamespace(device="mouse", button="scrolldown")
     FloatView.on_motion(view, window, etype, event)
@@ -81,3 +82,7 @@ def test_one_wheel_notch_is_one_step(monkeypatch):
 def test_wheel_is_ignored_under_a_popup_or_on_another_screen(monkeypatch):
     assert _wheel(monkeypatch, popup=True) == []
     assert _wheel(monkeypatch, screen="setup_screen") == []
+
+
+def test_wheel_over_the_hole_table_scrolls_it_without_zooming(monkeypatch):
+    assert _wheel(monkeypatch, table=True) == []

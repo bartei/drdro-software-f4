@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from dro.components.plot.plot_toolbar import PlotToolbar
 from dro.dispatchers import saving_dispatcher
 from dro.dispatchers.circle_pattern import CirclePatternDispatcher
 
@@ -71,12 +70,13 @@ def test_invalid_count_clears_points_and_allows_recovery(circle, count):
 
 
 def test_empty_then_wrap_both_ways():
+    from dro.components.plot.scene import Scene
+
     scene = SimpleNamespace(points=[], selected_point=0)
-    bar = SimpleNamespace(float_view=SimpleNamespace(scene_canvas=scene))
-    PlotToolbar.step_point(bar, 1)
+    Scene.step(scene, 1)
     assert scene.selected_point == 0
     scene.points = [(0, 0), (1, 0), (2, 0)]
-    PlotToolbar.step_point(bar, -1)
+    Scene.step(scene, -1)
     assert scene.selected_point == 2
-    PlotToolbar.step_point(bar, 1)
+    Scene.step(scene, 1)
     assert scene.selected_point == 0

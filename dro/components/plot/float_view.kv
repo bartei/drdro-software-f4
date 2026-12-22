@@ -1,5 +1,6 @@
 #: import Scene dro.components.plot.scene
 #: import CoordsOverlay dro.components.plot.coords_overlay
+#: import HoleTable dro.components.plot.hole_table
 <FloatView>:
     scene_canvas: scene_canvas
 
@@ -15,12 +16,15 @@
             Scene:
                 id: scene_canvas
                 zoom: root.zoom
+                # Centre the drawing between the two side columns, not in the widget.
+                offset_x: (coords.width - root.column_width) / 2
                 points: root.active_points
                 tool_x: root.tool_x
                 tool_y: root.tool_y
                 at_position: root.at_position
 
     CoordsOverlay:
+        id: coords
         size_hint: None, None
         width: 180
         height: self.minimum_height
@@ -31,21 +35,37 @@
         plane_h_index: root.plane_h_index
         plane_v_index: root.plane_v_index
 
-    Button:
-        id: mark_point
+    Label:
+        id: progress
         size_hint: None, None
-        size: 200, 76
-        pos: root.right - self.width - 10, root.top - self.height - 10
-        disabled: not scene_canvas.points
-        halign: "center"
+        size: root.column_width, 24
+        pos: root.right - self.width - 10, root.top - self.height - 6
         text: scene_canvas.progress_label
-        on_release: scene_canvas.toggle_completed()
 
     Button:
-        id: new_part
+        id: previous_point
         size_hint: None, None
-        size: 200, 76
-        pos: root.right - self.width - 10, mark_point.y - self.height - 10
+        size: (root.column_width - 8) / 2, 76
+        pos: root.right - root.column_width - 10, progress.y - self.height - 4
         disabled: not scene_canvas.points
-        text: "New part"
-        on_release: scene_canvas.new_part()
+        text: "<"
+        font_size: app.formats.font_size
+        on_release: scene_canvas.step(-1)
+
+    Button:
+        id: done_next
+        size_hint: None, None
+        size: previous_point.size
+        pos: root.right - self.width - 10, previous_point.y
+        disabled: not scene_canvas.points
+        text: "Done/Next"
+        font_size: app.formats.font_size
+        on_release: scene_canvas.done_and_next()
+
+    HoleTable:
+        id: hole_table
+        float_view: root
+        size_hint: None, None
+        width: root.column_width
+        height: max(previous_point.y - 8 - (root.y + 10), 0)
+        pos: root.right - self.width - 10, root.y + 10

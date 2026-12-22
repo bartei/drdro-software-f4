@@ -1,5 +1,6 @@
 #: import PlotToolbar dro.components.plot.plot_toolbar
 #: import FloatView dro.components.plot.float_view
+#: import DxfBar dro.components.plot.dxf_bar
 
 <PlotScreen>:
   toolbar: toolbar
@@ -15,6 +16,8 @@
       orientation: "vertical"
       FloatView:
         id: float_view
+      DxfBar:
+        float_view: float_view
       PlotToolbar:
         id: toolbar
         float_view: root.float_view

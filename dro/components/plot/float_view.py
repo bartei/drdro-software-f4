@@ -36,7 +36,11 @@ class FloatView(FloatLayout):
     line_pattern = ObjectProperty(LinePatternDispatcher(id_override="0"))
     active_pattern = StringProperty("circle")
     active_points = ListProperty([])
+    point_diameters = ListProperty([])  # mm per point, when the points mix sizes
+    dxf_source = ObjectProperty(None, allownone=True)  # DxfBar, for the "dxf" pattern
     zoom = zoom_property()
+    # Buttons and hole table. Fixed, so the drawing does not move between tabs.
+    column_width = NumericProperty(300)
     tool_x = NumericProperty(0)
     tool_y = NumericProperty(0)
     tool_z = NumericProperty(0)
@@ -92,6 +96,12 @@ class FloatView(FloatLayout):
         else:
             self.at_position = False
 
+    def clear_done(self):
+        """Toolbar "Clear Done": forget all marks and go back to the first point."""
+        self.scene_canvas.new_part()
+        if self.dxf_source is not None:
+            self.dxf_source.new_part()      # the other sizes too
+
     def build_plane_pairs(self):
         """(Re)list the planes, staying on the current one if it is still valid.
 
@@ -138,6 +148,10 @@ class FloatView(FloatLayout):
         self.plane_label = f"{self.plane_h_label}-{self.plane_v_label}"
 
     def update_active_points(self, *args):
+        if self.active_pattern == "dxf":
+            self.dxf_source.show()  # keeps each size's marks
+            return
+        self.point_diameters = []
         if self.scene_canvas is not None:
             self.scene_canvas.selected_point = 0
             self.scene_canvas.completed = {}
@@ -148,9 +162,15 @@ class FloatView(FloatLayout):
         else:
             self.active_points = self.rect_pattern.points
 
+    def _on_table(self, x, y):
+        table = self.ids.get("hole_table")
+        return table is not None and not table.disabled and table.collide_point(x, y)
+
     def on_touch_down(self, touch):
-        if not self.collide_point(*touch.pos) or getattr(touch, "is_mouse_scrolling", False):
-            # A wheel notch arrives as a touch too; it is not a finger.
+        if (not self.collide_point(*touch.pos) or self._on_table(*touch.pos)
+                or getattr(touch, "is_mouse_scrolling", False)):
+            # A finger on the table scrolls or picks a row, and a wheel notch arrives
+            # as a touch too. Neither is a pinch finger.
             return super().on_touch_down(touch)
 
         self._pinch_touches[touch.uid] = touch
@@ -196,13 +216,14 @@ class FloatView(FloatLayout):
 
     def on_motion(self, window, etype, event):
         # Window-wide events: act only for the plot the operator is looking at, not
-        # for a list scrolled in a popup above it or on another screen. A wheel notch
-        # sends "begin" and "end"; count it once.
+        # for a list scrolled in a popup above it, the hole table, or another screen.
+        # A wheel notch sends "begin" and "end"; count it once.
         if etype != "begin" or self.app.manager.current != "plot":
             return
         if any(isinstance(child, ModalView) for child in Window.children):
             return
-        if self.collide_point(window.mouse_pos[0], window.mouse_pos[1]):
+        if (self.collide_point(window.mouse_pos[0], window.mouse_pos[1])
+                and not self._on_table(window.mouse_pos[0], window.mouse_pos[1])):
             if event.device == 'mouse' and event.button in ('scrollup', 'scrolldown'):
                 if event.button == 'scrollup':
                     self.zoom_step(-1)

@@ -1,9 +1,32 @@
 #: import Factory kivy.factory.Factory
 #: import Keypad dro.components.popups.keypad
 #: import ToolbarButton dro.components.toolbars.toolbar_button
+#: import TouchOffIcon dro.components.widgets.touch_off_icon.TouchOffIcon
 #: import CirclePopup dro.components.plot.circle_popup
 #: import RectPopup dro.components.plot.rect_popup
 #: import LinePopup dro.components.plot.line_popup
+
+<LoadChoice@Button>:
+  font_size: app.formats.font_size
+
+<PlotLoadPopup>:
+  title: "Load holes"
+  size_hint: 0.7, 0.6
+  GridLayout:
+    cols: 2
+    spacing: 10
+    LoadChoice:
+      text: "Circle pattern"
+      on_release: root.pattern("circle")
+    LoadChoice:
+      text: "Rectangle pattern"
+      on_release: root.pattern("rect")
+    LoadChoice:
+      text: "Line pattern"
+      on_release: root.pattern("line")
+    LoadChoice:
+      text: "DXF file"
+      on_release: root.dxf()
 
 <PlotToolbar>:
   spacing: 10
@@ -32,43 +55,25 @@
     on_release: root.cycle_plane()
 
   ToolbarButton:
-    # Circle Pattern (dharmachakra — spoked wheel)
+    # Patterns and DXF import
     size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf655"
-    on_release: root.float_view.active_pattern = "circle"; Factory.CirclePopup(ref=root.float_view.circle_pattern).show()
+    text: "Load"
+    on_release: root.load_menu()
 
   ToolbarButton:
-    # Rectangular Pattern (grip — 3x2 grid)
+    # Forget the done marks and start the same holes again
     size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf58d"
-    on_release: root.float_view.active_pattern = "rect"; Factory.RectPopup(ref=root.float_view.rect_pattern).show()
-
-  ToolbarButton:
-    # Line Pattern (ellipsis — 3 dots in a row)
-    size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf141"
-    on_release: root.float_view.active_pattern = "line"; Factory.LinePopup(ref=root.float_view.line_pattern).show()
-
-  ToolbarButton:
-    # Previous Point
-    size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf053"
-    on_release: root.step_point(-1)
-
-  ToolbarButton:
-    # Next Point
-    size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf054"
-    on_release: root.step_point(1)
+    text: "Clear\nDone"
+    halign: "center"
+    font_size: app.formats.font_size
+    disabled: not (root.float_view and root.float_view.scene_canvas.points)
+    on_release: root.float_view.clear_done()
 
   ToolbarButton:
     # Zero Z
+    id: zero_z
     size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf05b"
     on_release: app.axes[2].zero_position() if len(app.axes) > 2 else None
+    TouchOffIcon:
+      pos: zero_z.pos
+      size: zero_z.size
