@@ -46,7 +46,10 @@ def map_sta(resp: Response) -> dict:
       scaleCurrent/scaleSpeed (4-arrays), servoCurrent, servoSpeed, stepsToGo, servoEnable.
     (`servoEnable` is the firmware's 0/1/2 servoMode — identical semantics.)
     """
+    sync = resp.as_ints("scales.sync")
     return {
+        # None when the firmware does not report it (or the list is short).
+        "scaleSync": sync if sync and len(sync) == SCALES_COUNT else None,
         "scaleCurrent": resp.as_ints("scales.pos") or [0] * SCALES_COUNT,
         "scaleSpeed": resp.as_ints("scales.speed") or [0] * SCALES_COUNT,
         "servoCurrent": resp.as_int("servo.pos") or 0,
