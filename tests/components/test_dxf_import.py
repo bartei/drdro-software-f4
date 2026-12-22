@@ -33,7 +33,8 @@ def _job(*sizes):
 def plot(modules):
     DxfBar, _, FloatView = modules
     scene = SimpleNamespace(points=[], selected_point=0, completed={})
-    view = SimpleNamespace(scene_canvas=scene, active_pattern="dxf", active_points=[])
+    view = SimpleNamespace(scene_canvas=scene, active_pattern="dxf", active_points=[],
+                           request_fit=lambda: None)
     bar = SimpleNamespace(job=_job(4, 2), float_view=view, _loading=False, shown=False,
                           _label_tabs=lambda: None, app=Mock())
     for name in ("show", "show_tab", "new_part", "_keep", "_plane_changed"):

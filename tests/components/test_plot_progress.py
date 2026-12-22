@@ -38,6 +38,7 @@ def test_new_geometry_or_plane_clears_marks(tmp_path, monkeypatch):
     view = SimpleNamespace(scene_canvas=scene, active_pattern="line",
                            line_pattern=SimpleNamespace(points=[(1, 2)]),
                            plane_pairs=[(0, 2)], _plane_index=0, plane_h_index=0, plane_v_index=1,
+                           request_fit=lambda: None,
                            app=SimpleNamespace(axes=[SimpleNamespace(axis_name=n) for n in "XYZ"]))
     FloatView.update_active_points(view)
     assert scene.selected_point == 0 and not scene.completed

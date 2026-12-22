@@ -51,7 +51,10 @@
   ToolbarButton:
     # Plane Selection
     size_hint: 1, 1
-    text: root.plane_label
+    text: "Plane\n" + root.plane_label
+    halign: "center"
+    # Two lines. From the height, or ToolbarButton's own rule wins.
+    font_size: self.height / 4
     on_release: root.cycle_plane()
 
   ToolbarButton:
@@ -65,7 +68,8 @@
     size_hint: 1, 1
     text: "Clear\nDone"
     halign: "center"
-    font_size: app.formats.font_size
+    # Two lines. From the height, or ToolbarButton's own rule wins.
+    font_size: self.height / 4
     disabled: not (root.float_view and root.float_view.scene_canvas.points)
     on_release: root.float_view.clear_done()
 

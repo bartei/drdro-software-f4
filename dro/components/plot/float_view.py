@@ -4,6 +4,8 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.modalview import ModalView
 import math
 
+from kivy.clock import Clock
+
 from kivy.properties import BoundedNumericProperty, BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
 
 from dro.components.plot import position_mm
@@ -28,6 +30,21 @@ def zoom_property():
         errorhandler=lambda value: min(max(value, ZOOM_MIN), ZOOM_MAX))
 
 
+FIT_MARGIN = 0.85  # the farthest hole sits this far out from the centre
+
+
+def fit_zoom(points, width: float, height: float) -> float:
+    """Zoom (px per mm) showing every point in a `width` by `height` area that has
+    the origin at its centre. There is no panning, so the origin stays put."""
+    reach_x = max((abs(x) for x, _ in points), default=0.0)
+    reach_y = max((abs(y) for _, y in points), default=0.0)
+    limits = [half / reach for half, reach in ((width / 2, reach_x), (height / 2, reach_y))
+              if reach > 1e-9]
+    if not limits:
+        return 1.0
+    return min(max(min(limits) * FIT_MARGIN, ZOOM_MIN), ZOOM_MAX)
+
+
 class FloatView(FloatLayout):
     scene_canvas = ObjectProperty(None)
     mouse_position = ListProperty([0, 0])
@@ -40,7 +57,7 @@ class FloatView(FloatLayout):
     dxf_source = ObjectProperty(None, allownone=True)  # DxfBar, for the "dxf" pattern
     zoom = zoom_property()
     # Buttons and hole table. Fixed, so the drawing does not move between tabs.
-    column_width = NumericProperty(300)
+    column_width = NumericProperty(230)
     tool_x = NumericProperty(0)
     tool_y = NumericProperty(0)
     tool_z = NumericProperty(0)
@@ -58,7 +75,11 @@ class FloatView(FloatLayout):
         self._plane_index = 0
         self._pinch_touches = {}
         self._pinch_distance = 0
+        self._fit_wanted = False
+        # A frame later, so the size bar below has taken its height first.
+        self._fit_later = Clock.create_trigger(self._fit)
         super().__init__(**kwargs)
+        self.bind(size=lambda *_: self._fit_wanted and self._fit_later())
         Window.bind(on_motion=self.on_motion)
         self.circle_pattern.recalculate()
         self.rect_pattern.recalculate()
@@ -150,6 +171,7 @@ class FloatView(FloatLayout):
     def update_active_points(self, *args):
         if self.active_pattern == "dxf":
             self.dxf_source.show()  # keeps each size's marks
+            self.request_fit()
             return
         self.point_diameters = []
         if self.scene_canvas is not None:
@@ -161,6 +183,25 @@ class FloatView(FloatLayout):
             self.active_points = self.line_pattern.points
         else:
             self.active_points = self.rect_pattern.points
+        self.request_fit()
+
+    def request_fit(self):
+        """New holes: choose a zoom that shows them, once the layout has settled."""
+        self._fit_wanted = True
+        self._fit_later()
+
+    def _fit(self, *args):
+        coords = self.ids.get("coords")
+        if coords is None:
+            return
+        width = self.width - (coords.width + 10) - (self.column_width + 10)
+        if width < 100:
+            return                  # not on screen yet; the size binding retries
+        self._fit_wanted = False
+        points = self.active_points
+        if self.active_pattern == "dxf" and self.dxf_source.job is not None:
+            points = self.dxf_source.job.tabs[0].points   # every size, not one tab
+        self.zoom = fit_zoom(points, width, self.height)
 
     def _on_table(self, x, y):
         table = self.ids.get("hole_table")

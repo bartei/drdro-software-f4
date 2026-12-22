@@ -59,8 +59,9 @@ class DxfBar(BoxLayout):
         self.job = job
         if self.float_view.active_pattern == "dxf":
             self.show()
+            self.float_view.request_fit()
         else:
-            self.float_view.active_pattern = "dxf"  # FloatView calls show()
+            self.float_view.active_pattern = "dxf"  # FloatView calls show() and fits
         self._build_tabs()
 
     def set_order(self):

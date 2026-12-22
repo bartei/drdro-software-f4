@@ -58,8 +58,10 @@
         size: previous_point.size
         pos: root.right - self.width - 10, previous_point.y
         disabled: not scene_canvas.points
-        text: "Done/Next"
-        font_size: app.formats.font_size
+        text: "Done\nNext"
+        halign: "center"
+        # From the height: a plain number is overwritten on relayout.
+        font_size: self.height / 4
         on_release: scene_canvas.done_and_next()
 
     HoleTable:

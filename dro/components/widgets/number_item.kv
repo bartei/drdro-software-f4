@@ -1,5 +1,6 @@
 <NumberItem>:
   value: 0
+  value_width: 250
   height: 60
   size_hint_y: None
   BoxLayout:
@@ -18,7 +19,7 @@
       font_size: app.formats.font_size
     Button:
       size_hint_x: None
-      width: 250
+      width: root.value_width
       text: str(root.value)
       font_size: app.formats.font_size
       on_release: Factory.Keypad(integer=root.integer).show(root, 'value')

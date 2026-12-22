@@ -149,6 +149,7 @@
                                 height: self.minimum_height
                         LengthItem:
                             id: join_gap
+                            value_width: 150
                             name: "Join gap"
                             factor: app.formats.factor
                             mm: root.join_mm
@@ -162,12 +163,14 @@
                             text: "Datum (%s), becomes Plot X0 Y0.\nType it, or tap a hole." % ("mm" if app.formats.current_format == "MM" else "in")
                         LengthItem:
                             id: datum_x
+                            value_width: 150
                             name: "X"
                             factor: app.formats.factor
                             mm: root.datum_x
                             on_mm: if self.mm != root.datum_x: root.set_datum(self.mm, root.datum_y)
                         LengthItem:
                             id: datum_y
+                            value_width: 150
                             name: "Y"
                             factor: app.formats.factor
                             mm: root.datum_y

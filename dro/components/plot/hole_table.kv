@@ -20,7 +20,7 @@
             size: self.size
     HoleCell:
         size_hint_x: None
-        width: 38
+        width: 26
         color: root.ink
         text: str(root.index + 1) + ("*" if root.done else " ")
     HoleCell:
@@ -31,7 +31,7 @@
         text: root.v_text
     HoleCell:
         size_hint_x: None
-        width: 66 if root.size_text else 0
+        width: 50 if root.size_text else 0
         opacity: 1 if root.size_text else 0
         color: root.ink
         text: root.size_text
@@ -54,7 +54,7 @@
         spacing: 4
         HoleCell:
             size_hint_x: None
-            width: 38
+            width: 26
             text: "# "
         HoleCell:
             id: h_name
@@ -62,7 +62,7 @@
             id: v_name
         HoleCell:
             size_hint_x: None
-            width: 66 if root.sized else 0
+            width: 50 if root.sized else 0
             opacity: 1 if root.sized else 0
             text: "Ø"
 

@@ -10,6 +10,7 @@ load_kv(__file__)
 
 
 class NumberItem(BoxLayout):
+    value_width = NumericProperty(250)  # px of the value button; less leaves more for the name
     name = StringProperty("")
     value = NumericProperty(0.0)
     integer = BooleanProperty(False)
