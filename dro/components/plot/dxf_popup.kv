@@ -9,6 +9,17 @@
     halign: "center"
     shorten: True
 
+<DxfFileRow@Button>:
+    folder: False
+    size_hint_y: None
+    height: 64
+    text_size: self.width - 30, None
+    halign: "left"
+    shorten: True
+    shorten_from: "center"
+    font_size: app.formats.font_size
+    background_color: (0.55, 0.75, 1, 1) if self.folder else (1, 1, 1, 1)
+
 <DxfImportPopup>:
     title: "Import DXF holes"
     size_hint: 0.98, 0.98
@@ -59,12 +70,30 @@
 
             Screen:
                 name: "files"
-                FileChooserListView:
-                    id: chooser
-                    path: root.folder
-                    sort_func: root.sort_files
-                    filters: [lambda folder, name: name.lower().endswith(".dxf")]
-                    on_selection: if self.selection: root.load(self.selection[0])
+                BoxLayout:
+                    orientation: "vertical"
+                    spacing: 4
+                    Label:
+                        size_hint_y: None
+                        height: 30
+                        text: root.folder
+                        text_size: self.size
+                        halign: "left"
+                        valign: "middle"
+                        shorten: True
+                        shorten_from: "left"
+                    ScrollView:
+                        id: file_scroll
+                        do_scroll_x: False
+                        # Wide enough to grab, and a drag on a row scrolls.
+                        bar_width: 16
+                        scroll_type: ["bars", "content"]
+                        GridLayout:
+                            id: file_box
+                            cols: 1
+                            spacing: 4
+                            size_hint_y: None
+                            height: self.minimum_height
 
             Screen:
                 name: "review"

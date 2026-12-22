@@ -24,13 +24,17 @@ MAX_JOIN_MM = 2.0
 load_kv(__file__)
 
 
-def casefold_sort(paths, filesystem):
-    """File chooser order: folders first, then names ignoring case."""
-    def key(path):
-        name = unicodedata.normalize("NFC", os.path.basename(path))
-        return not filesystem.is_dir(path), name.casefold(), name
+def list_dxf(folder: str) -> list[tuple[str, bool]]:
+    """(name, is_folder) for what the browser offers: folders, then DXF files,
+    each ordered ignoring case. Hidden entries are left out."""
+    with os.scandir(folder) as entries:
+        found = [(e.name, e.is_dir()) for e in entries if not e.name.startswith(".")]
 
-    return sorted(paths, key=key)
+    def key(item):
+        name = unicodedata.normalize("NFC", item[0])
+        return not item[1], name.casefold(), name
+
+    return sorted((i for i in found if i[1] or i[0].lower().endswith(".dxf")), key=key)
 
 
 class DxfImportPopup(Popup):
@@ -55,12 +59,42 @@ class DxfImportPopup(Popup):
         super().__init__(**kwargs)
         if not os.path.isdir(self.folder):
             self.folder = os.path.expanduser("~")
-
-    def sort_files(self, paths, filesystem):
-        return casefold_sort(paths, filesystem)
+        self.folder = os.path.abspath(self.folder)
+        self.fill_files()
 
     def on_reviewing(self, instance, value):
         self.ids.pages.current = "review" if value else "files"
+
+    # ---- browse
+
+    def fill_files(self):
+        """One finger-sized row per entry of `folder`, parent first."""
+        box = self.ids.file_box
+        box.clear_widgets()
+        rows = []
+        parent = os.path.dirname(self.folder)
+        if parent != self.folder:
+            rows.append(("Up one folder", parent, True))
+        try:
+            rows += [(name + os.sep if is_dir else name, os.path.join(self.folder, name), is_dir)
+                     for name, is_dir in list_dxf(self.folder)]
+        except OSError as e:
+            log.warning(f"DXF import: {self.folder}: {e}")
+            self.heading = f"Cannot read this folder: {e.strerror}"
+        for text, path, is_dir in rows:
+            row = Factory.DxfFileRow(text=text)
+            row.folder = is_dir      # declared by the kv rule, so set after it applies
+            row.bind(on_release=lambda _, p=path, d=is_dir: self.open_entry(p, d))
+            box.add_widget(row)
+        self.ids.file_scroll.scroll_y = 1
+
+    def open_entry(self, path: str, is_dir: bool):
+        if is_dir:
+            self.folder = path
+            self.heading = "Choose a DXF file"
+            self.fill_files()
+        else:
+            self.load(path)
 
     # ---- file
 
@@ -86,7 +120,7 @@ class DxfImportPopup(Popup):
         self.reviewing = self.can_import = False
         self.drawing = self.found = None
         self.heading = "Choose a DXF file"
-        self.ids.chooser.selection = []
+        self.fill_files()
 
     def _fill_choices(self):
         for name, button in self._unit_buttons():

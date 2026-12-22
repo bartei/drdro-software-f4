@@ -168,15 +168,14 @@ def test_join_gap_is_applied_and_bounded(review):
     assert review.join_mm == 0
 
 
-def test_file_list_is_casefolded_with_folders_first():
-    from dro.components.plot.dxf_popup import casefold_sort
+def test_file_list_is_casefolded_with_folders_first(tmp_path):
+    from dro.components.plot.dxf_popup import list_dxf
 
-    class Files:
-        def is_dir(self, path):
-            return path.endswith("dir")
-
-    names = ["/p/b.dxf", "/p/Zdir", "/p/A.dxf", "/p/adir", "/p/STRASSE2.dxf",
-             "/p/straße1.dxf", "/p/a\u0308.dxf", "/p/\u00c4.DXF"]
-    assert [p[3:] for p in casefold_sort(names, Files())] == [
-        "adir", "Zdir", "A.dxf", "b.dxf", "straße1.dxf", "STRASSE2.dxf",
-        "\u00c4.DXF", "a\u0308.dxf"]
+    for folder in ("Zdir", "adir", ".hidden"):
+        (tmp_path / folder).mkdir()
+    for name in ("b.dxf", "A.dxf", "STRASSE2.dxf", "stra\u00dfe1.dxf", "\u00c4.DXF",
+                 "notes.txt", ".secret.dxf"):
+        (tmp_path / name).touch()
+    assert list_dxf(str(tmp_path)) == [
+        ("adir", True), ("Zdir", True), ("A.dxf", False), ("b.dxf", False),
+        ("stra\u00dfe1.dxf", False), ("STRASSE2.dxf", False), ("\u00c4.DXF", False)]
