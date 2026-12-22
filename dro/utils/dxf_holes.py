@@ -246,6 +246,9 @@ class _Skip(Exception):
     pass
 
 
+NUMBER_LIMIT = 1e9     # no drawing for this machine is near it, in any unit
+
+
 def _number(fields, code, default=None) -> float:
     value = fields.get(code, default)
     try:
@@ -254,6 +257,9 @@ def _number(fields, code, default=None) -> float:
         raise _Skip(f"missing or bad value for group {code}") from None
     if not math.isfinite(number):
         raise _Skip(f"non-finite value for group {code}")
+    if abs(number) > NUMBER_LIMIT:
+        # finite here, but infinite once scaled or combined
+        raise _Skip(f"value out of range for group {code}")
     return number
 
 
