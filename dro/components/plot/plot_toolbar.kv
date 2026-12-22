@@ -1,6 +1,7 @@
 #: import Factory kivy.factory.Factory
 #: import Keypad dro.components.popups.keypad
 #: import ToolbarButton dro.components.toolbars.toolbar_button
+#: import TouchOffIcon dro.components.widgets.touch_off_icon.TouchOffIcon
 #: import CirclePopup dro.components.plot.circle_popup
 #: import RectPopup dro.components.plot.rect_popup
 #: import LinePopup dro.components.plot.line_popup
@@ -70,7 +71,9 @@
 
   ToolbarButton:
     # Zero Z
+    id: zero_z
     size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf05b"
     on_release: app.axes[2].zero_position() if len(app.axes) > 2 else None
+    TouchOffIcon:
+      pos: zero_z.pos
+      size: zero_z.size
