@@ -56,6 +56,9 @@ class FormatsDispatcher(SavingDispatcher):
     # scales linearly from here down to `position_tolerance` (where the dot goes solid).
     positioning_range = NumericProperty(1.0)
 
+    # Plot view: percent the zoom changes per button press or mouse-wheel notch.
+    plot_zoom_step = NumericProperty(25)
+
     hide_mouse_cursor = BooleanProperty(False)
 
     show_speeds = BooleanProperty(True)
