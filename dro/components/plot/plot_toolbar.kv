@@ -5,6 +5,28 @@
 #: import RectPopup dro.components.plot.rect_popup
 #: import LinePopup dro.components.plot.line_popup
 
+<LoadChoice@Button>:
+  font_size: app.formats.font_size
+
+<PlotLoadPopup>:
+  title: "Load holes"
+  size_hint: 0.7, 0.6
+  GridLayout:
+    cols: 2
+    spacing: 10
+    LoadChoice:
+      text: "Circle pattern"
+      on_release: root.pattern("circle")
+    LoadChoice:
+      text: "Rectangle pattern"
+      on_release: root.pattern("rect")
+    LoadChoice:
+      text: "Line pattern"
+      on_release: root.pattern("line")
+    LoadChoice:
+      text: "DXF file"
+      on_release: root.dxf()
+
 <PlotToolbar>:
   spacing: 10
   size_hint_y: None
@@ -32,31 +54,10 @@
     on_release: root.cycle_plane()
 
   ToolbarButton:
-    # Circle Pattern (dharmachakra — spoked wheel)
+    # Patterns and DXF import
     size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf655"
-    on_release: root.float_view.active_pattern = "circle"; Factory.CirclePopup(ref=root.float_view.circle_pattern).show()
-
-  ToolbarButton:
-    # Rectangular Pattern (grip — 3x2 grid)
-    size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf58d"
-    on_release: root.float_view.active_pattern = "rect"; Factory.RectPopup(ref=root.float_view.rect_pattern).show()
-
-  ToolbarButton:
-    # Line Pattern (ellipsis — 3 dots in a row)
-    size_hint: 1, 1
-    font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
-    text: "\uf141"
-    on_release: root.float_view.active_pattern = "line"; Factory.LinePopup(ref=root.float_view.line_pattern).show()
-
-  ToolbarButton:
-    # DXF hole import
-    size_hint: 1, 1
-    text: "DXF"
-    on_release: root.float_view.dxf_source.open()
+    text: "Load"
+    on_release: root.load_menu()
 
   ToolbarButton:
     # Previous Point

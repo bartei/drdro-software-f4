@@ -1,10 +1,11 @@
 """An accepted DXF import, as the operator drills it.
 
-Holes are split into one tab per size, so one tool finishes before the next is
-fitted. Each tab keeps its own drilling order, marks and selected hole.
+With more than one size, the first tab, "All", holds every hole, grouped by size.
+The others hold one size each, so one tool finishes before the next is fitted.
+Each tab keeps its own drilling order and selected hole.
 
-Invariant: a mark belongs to a hole, not to a position in the list. Reordering a
-tab moves the mark with its hole.
+Invariant: a mark belongs to a hole, not to a tab or a position in a list. A hole
+marked in one tab is marked in every tab that shows it, in any order.
 
 Session only and pure: no Kivy, no device access.
 """
@@ -15,11 +16,22 @@ REPORT_LINES = 50
 
 
 class SizeTab:
-    def __init__(self, diameter: float, holes):
-        self.diameter = diameter          # mm
+    def __init__(self, diameter: float | None, holes, done: set):
+        self.diameter = diameter          # mm; None for the "All" tab
         self.holes = list(holes)          # drilling order
-        self.completed: set[int] = set()  # indices into holes
+        self.done = done                  # marked holes, shared by all tabs
         self.selected = 0
+
+    @property
+    def completed(self) -> set[int]:
+        """Indices into `holes` of the marked ones."""
+        return {i for i, hole in enumerate(self.holes) if hole in self.done}
+
+    @completed.setter
+    def completed(self, indices):
+        """Set the marks of this tab's holes; other holes keep theirs."""
+        self.done.difference_update(self.holes)
+        self.done.update(self.holes[i] for i in indices)
 
     @property
     def points(self) -> list[tuple[float, float]]:
@@ -31,7 +43,6 @@ class SizeTab:
             raise ValueError("order must name every hole once")
         place = {old: new for new, old in enumerate(order)}
         self.holes = [self.holes[i] for i in order]
-        self.completed = {place[i] for i in self.completed}
         self.selected = place.get(self.selected, 0)
 
 
@@ -40,7 +51,12 @@ class DxfJob:
         if not found.holes:
             raise ValueError("no holes to import")
         self.name = name
-        self.tabs = [SizeTab(g.diameter, g.holes) for g in group_by_diameter(found.holes)]
+        self.done: set = set()
+        groups = group_by_diameter(found.holes)
+        self.tabs = [SizeTab(g.diameter, g.holes, self.done) for g in groups]
+        if len(groups) > 1:
+            every = [hole for g in groups for hole in g.holes]
+            self.tabs.insert(0, SizeTab(None, every, self.done))
         self.current = 0
 
     @property
@@ -49,14 +65,13 @@ class DxfJob:
 
     @property
     def marks(self) -> int:
-        return sum(len(t.completed) for t in self.tabs)
+        return len(self.done)
 
     def clear_marks(self):
-        for tab in self.tabs:
-            tab.completed = set()
+        self.done.clear()
 
     def new_part(self):
-        """The same drawing again: no marks, first size, first hole."""
+        """The same drawing again: no marks, first tab, first hole."""
         self.clear_marks()
         for tab in self.tabs:
             tab.selected = 0

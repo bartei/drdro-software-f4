@@ -1,4 +1,4 @@
-"""Size tabs for an imported DXF, between the Plot and its toolbar.
+"""All and per-size tabs for an imported DXF, between the Plot and its toolbar.
 
 The bar owns the DxfJob and feeds the current tab to FloatView as the "dxf"
 pattern, so Plot selection, distance to go, marks and New part work unchanged.
@@ -88,6 +88,8 @@ class DxfBar(BoxLayout):
             scene.selected_point = 0
             scene.completed = {}
             view.active_points = tab.points
+            # The table names each hole's size where one tab mixes them.
+            view.point_diameters = [h.diameter for h in tab.holes] if tab.diameter is None else []
             scene.completed = dict.fromkeys(tab.completed, True)
             scene.selected_point = tab.selected
         finally:
@@ -141,6 +143,9 @@ class DxfBar(BoxLayout):
         unit = "mm" if formats.current_format == "MM" else "in"
         # Kivy lists children newest first.
         for i, (button, tab) in enumerate(zip(reversed(self.ids.tab_box.children), self.job.tabs)):
-            size = dxf_job.length_text(tab.diameter, formats.factor, formats.current_format)
-            button.text = f"Ø{size} {unit}\n{len(tab.completed)} of {len(tab.holes)} done"
+            if tab.diameter is None:
+                name = "All"
+            else:
+                name = f"Ø{dxf_job.length_text(tab.diameter, formats.factor, formats.current_format)} {unit}"
+            button.text = f"{name}\n{len(tab.completed)} of {len(tab.holes)} done"
             button.background_color = SHOWN_TAB if i == self.job.current else (1, 1, 1, 1)

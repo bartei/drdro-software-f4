@@ -23,6 +23,7 @@ class FloatView(FloatLayout):
     line_pattern = ObjectProperty(LinePatternDispatcher(id_override="0"))
     active_pattern = StringProperty("circle")
     active_points = ListProperty([])
+    point_diameters = ListProperty([])  # mm per point, when the points mix sizes
     dxf_source = ObjectProperty(None, allownone=True)  # DxfBar, for the "dxf" pattern
     zoom = NumericProperty(1.0)
     tool_x = NumericProperty(0)
@@ -121,6 +122,7 @@ class FloatView(FloatLayout):
         if self.active_pattern == "dxf":
             self.dxf_source.show()  # keeps each size's marks
             return
+        self.point_diameters = []
         if self.scene_canvas is not None:
             self.scene_canvas.selected_point = 0
             self.scene_canvas.completed = {}
@@ -131,8 +133,13 @@ class FloatView(FloatLayout):
         else:
             self.active_points = self.rect_pattern.points
 
+    def _on_table(self, x, y):
+        table = self.ids.get("hole_table")
+        return table is not None and not table.disabled and table.collide_point(x, y)
+
     def on_touch_down(self, touch):
-        if not self.collide_point(*touch.pos):
+        if not self.collide_point(*touch.pos) or self._on_table(*touch.pos):
+            # A finger on the table scrolls or picks a row; it is not a pinch.
             return super().on_touch_down(touch)
 
         self._pinch_touches[touch.uid] = touch
@@ -173,7 +180,8 @@ class FloatView(FloatLayout):
 
     def on_motion(self, window, etype, event):
         # will receive all motion events.
-        if self.collide_point(window.mouse_pos[0], window.mouse_pos[1]):
+        if (self.collide_point(window.mouse_pos[0], window.mouse_pos[1])
+                and not self._on_table(window.mouse_pos[0], window.mouse_pos[1])):
             if event.device == 'mouse' and event.button in ('scrollup', 'scrolldown'):
                 if event.button == 'scrollup':
                     self.zoom = self.zoom / 1.1

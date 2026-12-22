@@ -53,16 +53,16 @@ def plot(modules):
     return bar, view, scene, act
 
 
-def test_each_size_keeps_its_own_progress(plot):
-    bar, view, scene, act = plot
-    act(selected=3, completed=[0, 3])
+def test_each_tab_keeps_its_selection_and_shares_marks(plot):
+    bar, view, scene, act = plot             # tabs: All, 4 small, 2 large
+    assert len(view.active_points) == 6 and len(view.point_diameters) == 6
+    act(selected=5, completed=[0, 5])
     bar.show_tab(1)
-    assert len(view.active_points) == 2
-    assert scene.selected_point == 0 and scene.completed == {}
-    act(completed=[1])
+    assert len(view.active_points) == 4 and view.point_diameters == []
+    assert scene.selected_point == 0 and set(scene.completed) == {0}
+    act(completed=[0, 1])
     bar.show_tab(0)
-    assert scene.selected_point == 3 and set(scene.completed) == {0, 3}
-    assert bar.job.tabs[1].completed == {1}
+    assert scene.selected_point == 5 and set(scene.completed) == {0, 1, 5}
 
 
 def test_another_pattern_does_not_overwrite_the_import(plot):
@@ -78,12 +78,12 @@ def test_another_pattern_does_not_overwrite_the_import(plot):
 def test_new_part_clears_all_sizes_and_sends_nothing(plot):
     bar, view, scene, act = plot
     act(completed=[0, 1])
-    bar.show_tab(1)
+    bar.show_tab(2)
     act(completed=[0])
     bar.new_part()
     assert bar.job.marks == 0 and bar.job.current == 0
     assert scene.completed == {} and scene.selected_point == 0
-    assert len(view.active_points) == 4
+    assert len(view.active_points) == 6
     assert bar.app.mock_calls == []
 
 
@@ -124,7 +124,7 @@ def test_review_accepts_only_what_it_shows(review):
     review.accepted.assert_not_called()
     review.accept()
     job = review.accepted.call_args.args[0]
-    assert sorted(p for t in job.tabs for p in t.points) == sorted(review.ids.preview.points)
+    assert sorted(job.tabs[0].points) == sorted(review.ids.preview.points)
 
 
 def test_picked_hole_becomes_datum_and_units_reset_it(review):
@@ -179,3 +179,15 @@ def test_file_list_is_casefolded_with_folders_first(tmp_path):
     assert list_dxf(str(tmp_path)) == [
         ("adir", True), ("Zdir", True), ("A.dxf", False), ("b.dxf", False),
         ("stra\u00dfe1.dxf", False), ("STRASSE2.dxf", False), ("\u00c4.DXF", False)]
+
+
+@pytest.mark.parametrize("index, scroll_y, wanted", [
+    (0, 1.0, 1.0),      # already in view
+    (3, 1.0, 1.0),
+    (9, 1.0, 0.0),      # last row: scroll to the bottom
+    (0, 0.0, 1.0),      # first row: back to the top
+    (5, 1.0, 1 - 2 / 6),  # just below the view: move two rows
+])
+def test_table_scrolls_only_as_far_as_the_selected_row(modules, index, scroll_y, wanted):
+    from dro.components.plot.hole_table import scroll_to_show
+    assert scroll_to_show(index, 10, 40, 160, scroll_y) == pytest.approx(wanted)

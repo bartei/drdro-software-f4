@@ -25,14 +25,25 @@ def job():
         _circle(30, 0, 3, "A2"), _circle(40, 0, 5, "B1")))
 
 
-def test_one_tab_per_size_smallest_first(job):
-    assert [t.diameter for t in job.tabs] == [6, 10]
-    assert job.tabs[0].points == [(10, 0), (20, 0), (30, 0)]
+def test_all_tab_first_then_one_per_size_smallest_first(job):
+    assert [t.diameter for t in job.tabs] == [None, 6, 10]
     assert job.tab is job.tabs[0]
+    assert job.tabs[0].points == job.tabs[1].points + job.tabs[2].points
+    assert job.tabs[1].points == [(10, 0), (20, 0), (30, 0)]
+
+
+def test_a_mark_is_the_same_in_every_tab(job):
+    every, small, large = job.tabs
+    every.completed = {0, 3}                 # first small, first large
+    assert small.completed == {0} and large.completed == {0}
+    small.completed = {1}                    # leaves the large one alone
+    assert every.completed == {1, 3} and job.marks == 2
+    every.reorder([4, 3, 2, 1, 0])
+    assert every.completed == {1, 3} and small.completed == {1} and large.completed == {0}
 
 
 def test_reorder_moves_marks_and_selection_with_their_holes(job):
-    tab = job.tab
+    tab = job.tabs[1]
     tab.completed, tab.selected = {0, 2}, 1
     tab.reorder([2, 1, 0])
     assert tab.points == [(30, 0), (20, 0), (10, 0)]
@@ -44,10 +55,10 @@ def test_reorder_moves_marks_and_selection_with_their_holes(job):
 
 @pytest.mark.parametrize("order", [[0, 1], [0, 0, 1], [0, 1, 3]])
 def test_reorder_refuses_to_lose_a_hole(job, order):
-    before = job.tab.points
+    before = job.tabs[1].points
     with pytest.raises(ValueError):
-        job.tab.reorder(order)
-    assert job.tab.points == before
+        job.tabs[1].reorder(order)
+    assert job.tabs[1].points == before
 
 
 def test_untapped_holes_follow_the_tapped_ones():
@@ -57,8 +68,8 @@ def test_untapped_holes_follow_the_tapped_ones():
 
 
 def test_new_part_clears_every_size(job):
-    job.tabs[0].completed, job.tabs[1].completed = {0, 1}, {1}
-    job.tabs[1].selected, job.current = 1, 1
+    job.tabs[1].completed, job.tabs[2].completed = {0, 1}, {1}
+    job.tabs[2].selected, job.current = 1, 2
     assert job.marks == 3
     job.new_part()
     assert job.marks == 0 and job.current == 0
@@ -73,8 +84,8 @@ def test_empty_import_is_refused():
 @pytest.mark.parametrize("name", ["six_hole_mm.dxf", "six_hole_in.dxf"])
 def test_six_hole_fixtures_make_one_tab_in_either_unit(name):
     job = dxf_job.DxfJob(name, find_holes(read_dxf(FIXTURES / name)))
-    # The second tab is the outline circle; choosing layers leaves it out.
-    assert [len(t.holes) for t in job.tabs] == [6, 1]
+    # The last tab is the outline circle; choosing layers leaves it out.
+    assert [len(t.holes) for t in job.tabs] == [7, 6, 1]
 
 
 def test_review_text_lists_duplicates_and_counts_skipped():

@@ -1,5 +1,6 @@
 #: import Scene dro.components.plot.scene
 #: import CoordsOverlay dro.components.plot.coords_overlay
+#: import HoleTable dro.components.plot.hole_table
 <FloatView>:
     scene_canvas: scene_canvas
 
@@ -49,3 +50,11 @@
         disabled: not scene_canvas.points
         text: "New part"
         on_release: scene_canvas.new_part()
+
+    HoleTable:
+        id: hole_table
+        float_view: root
+        size_hint: None, None
+        width: 310 if self.sized else 240
+        height: max(new_part.y - 10 - (root.y + 10), 0)
+        pos: root.right - self.width - 10, root.y + 10
