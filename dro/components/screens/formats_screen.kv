@@ -99,6 +99,11 @@
           name: "Positioning Aid Range (mm)"
           value: root.formats.positioning_range
           on_value: root.formats.positioning_range = self.value
+        NumberItem:
+          name: "Plot Zoom Step (%)"
+          value: int(root.formats.plot_zoom_step)
+          integer: True
+          on_value: root.formats.plot_zoom_step = self.value
 
         TitleItem:
           name: "Display"

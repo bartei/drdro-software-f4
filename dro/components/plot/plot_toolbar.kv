@@ -16,14 +16,14 @@
     size_hint: 1, 1
     font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
     text: "\uf010"
-    on_release: root.float_view.zoom = root.float_view.zoom / 1.1
+    on_release: root.float_view.zoom_step(-1)
 
   ToolbarButton:
     # Zoom In
     size_hint: 1, 1
     font_name: "fonts/Font Awesome 6 Free-Solid-900.otf"
     text: "\uf00e"
-    on_release: root.float_view.zoom = root.float_view.zoom * 1.1
+    on_release: root.float_view.zoom_step(1)
 
   ToolbarButton:
     # Plane Selection

@@ -164,11 +164,16 @@ class FloatView(FloatLayout):
             return True
         return super().on_touch_up(touch)
 
+    def zoom_step(self, direction: int):
+        """Zoom in (+1) or out (-1) by one configured step."""
+        percent = min(max(float(self.app.formats.plot_zoom_step), 1.0), 200.0)
+        self.zoom *= (1.0 + percent / 100.0) ** direction
+
     def on_motion(self, window, etype, event):
         # will receive all motion events.
         if self.collide_point(window.mouse_pos[0], window.mouse_pos[1]):
             if event.device == 'mouse' and event.button in ('scrollup', 'scrolldown'):
                 if event.button == 'scrollup':
-                    self.zoom = self.zoom / 1.1
+                    self.zoom_step(-1)
                 if event.button == 'scrolldown':
-                    self.zoom = self.zoom * 1.1
+                    self.zoom_step(1)
