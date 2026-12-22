@@ -14,3 +14,7 @@ class StringItem(BoxLayout):
     value = StringProperty("")
     disabled = BooleanProperty(False)
     help_file = StringProperty("")
+
+    def commit(self):
+        """Store what is typed in the field, as Enter does."""
+        self.value = self.ids.field.text

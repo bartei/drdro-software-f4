@@ -102,3 +102,19 @@ def test_on_device_selected_switches_to_tcp():
     s._results = [{"host": "10.0.0.7", "port": 5555, "version": "v1.5.0-test"}]
     s.on_device_selected("10.0.0.7  (v1.5.0-test)")
     assert s.transport == "tcp" and s.host == "10.0.0.7" and s.tcp_port == 5555
+
+
+# ── typed text reaches Apply without Enter ───────────────────────────
+def test_apply_takes_typed_ip_that_was_never_entered(tmp_path, monkeypatch):
+    monkeypatch.setattr(cs, "config", _cfg(tmp_path))
+    s = _FakeConn()
+    s.transport = "tcp"
+
+    class _Field:                          # text typed, Enter never pressed
+        def commit(self):
+            s.host = " 192.168.1.7 "
+
+    s.ids = {"host_item": _Field()}
+    s.apply()
+    assert s.app.board.reconfigured["host"] == "192.168.1.7"
+    assert cs.config.getdefault("device", "host", "") == "192.168.1.7"
