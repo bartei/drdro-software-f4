@@ -16,6 +16,7 @@
       text: root.name
       font_size: app.formats.font_size
     TextInput:
+      id: field
       size_hint_x: None
       width: 250
       multiline: False
@@ -24,4 +25,6 @@
       valign: "center"
       halign: "center"
       disabled: root.disabled
-      on_text_validate: root.value = self.text
+      on_text_validate: root.commit()
+      # Tapping elsewhere must keep the typed text too, not only Enter.
+      on_focus: if not self.focus: root.commit()
