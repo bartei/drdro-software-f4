@@ -334,7 +334,7 @@ class Board(EventDispatcher):
             # v1.0 firmware doesn't know scales.count → n stays None → keep the default 4.
             n = r.as_int("scales.count")
             if n is None:
-                cnt = await self.connection.get("scales.count")
+                cnt = await self.connection.get("scales.count", optional=True)
                 n = cnt.as_int("scales.count") if cnt.crc_ok else None
             if n is not None:
                 self._apply_scale_count(n)
