@@ -29,7 +29,7 @@ class _Conn:
     async def command(self, name):
         return self._reply(True, ["version=v9.9.9"])
 
-    async def get(self, name):
+    async def get(self, name, optional=False):
         return self._reply(True, [])
 
 

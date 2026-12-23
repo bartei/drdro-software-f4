@@ -467,8 +467,12 @@ class ProtocolClient:
         self._executor.shutdown(wait=False)
 
     # ── core transaction ─────────────────────────────────────────────
-    async def command(self, text: str, *, timeout: float | None = None, retries: int = 3) -> Response:
-        """Send a command line and return its parsed :class:`Response` (serialized on the bus)."""
+    async def command(self, text: str, *, timeout: float | None = None, retries: int = 3,
+                      optional: bool = False) -> Response:
+        """Send a command line and return its parsed :class:`Response` (serialized on the bus).
+
+        ``optional`` asks about something older firmware may not have, so a clean
+        "unknown variable" is its answer, not line noise."""
         if self._ser is None:
             raise ProtocolError("client not open")
         if not text.isascii():
@@ -477,7 +481,7 @@ class ProtocolClient:
         async with self._lock:
             loop = asyncio.get_running_loop()
             resp = await loop.run_in_executor(
-                self._executor, self._transact, text, timeout, retries
+                self._executor, self._transact, text, timeout, retries, optional
             )
         if resp.crc_ok:
             self._mark_ok()
@@ -500,7 +504,8 @@ class ProtocolClient:
             loop = asyncio.get_running_loop()
             return await loop.run_in_executor(self._executor, fn, self._ser)
 
-    def _transact(self, text: str, timeout: float, retries: int) -> Response:
+    def _transact(self, text: str, timeout: float, retries: int,
+                  optional: bool = False) -> Response:
         """Blocking write+read+retry. Runs on the executor thread."""
         last = Response()
         attempts = max(1, retries)
@@ -535,7 +540,8 @@ class ProtocolClient:
             resp = parse_response(lines, stray)
             resp.rtt = rtt
             last = resp
-            if resp.crc_ok and resp.error not in _GLITCH_ERRORS:
+            if resp.crc_ok and (resp.error not in _GLITCH_ERRORS
+                                or optional and resp.error == "unknown variable"):
                 self.stats.ok += 1
                 return resp
 
@@ -582,8 +588,8 @@ class ProtocolClient:
         )
 
     # ── convenience commands ─────────────────────────────────────────
-    async def get(self, name: str) -> Response:
-        return await self.command(f"get {name}")
+    async def get(self, name: str, *, optional: bool = False) -> Response:
+        return await self.command(f"get {name}", optional=optional)
 
     async def set(self, name: str, value, idx: int | None = None) -> Response:
         v = _fmt(value)
