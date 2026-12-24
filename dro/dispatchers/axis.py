@@ -57,10 +57,11 @@ class AxisDispatcher(SavingDispatcher):
 
     # Distance-to-go (G1, PT 855 p.29). `target` is the nominal position in ratio-units
     # (pre-factor, like offsets) so MM/IN toggles stay consistent; `distanceToGo` is the
-    # signed remaining distance in display-units that the positioning aid (G2) counts down
-    # to zero. All three are transient — a nominal is an operational value set per move, not
-    # persisted state. `target_active` = a nominal is armed (PT DTG mode engaged for this
-    # axis); when false the axis is a plain DRO and the aid stays quiet.
+    # signed delta to add to the current reading to reach the target (`target - reading`,
+    # matching Plot's "Distance to go") in display-units. All three are transient — a
+    # nominal is an operational value set per move, not persisted state. `target_active` =
+    # a nominal is armed (PT DTG mode engaged for this axis); when false the axis is a
+    # plain DRO and the aid stays quiet.
     target = NumericProperty(0)
     target_active = BooleanProperty(False)
     distanceToGo = NumericProperty(0)
@@ -224,7 +225,7 @@ class AxisDispatcher(SavingDispatcher):
             if self.spindleMode or not self.target_active:
                 dtg = 0.0
             else:
-                dtg = self.scaledPosition - self.target * float(self.formats.factor)
+                dtg = self.target * float(self.formats.factor) - self.scaledPosition
             if dtg != self.distanceToGo:
                 self.distanceToGo = dtg
         except Exception as e:

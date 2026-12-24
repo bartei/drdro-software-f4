@@ -29,7 +29,7 @@ EDGE_PAD = 6  # px kept clear at each end so the bar never touches the widget bo
 class PositioningAid(Widget):
     axis = ObjectProperty(None, allownone=True)
 
-    value = NumericProperty(0.0)        # signed distance-to-go, display units
+    value = NumericProperty(0.0)        # signed distance-to-go (target - reading), display units
     tolerance = NumericProperty(0.05)   # on-target threshold, display units
     span = NumericProperty(1.0)         # full-scale distance for the bar, display units
     active = BooleanProperty(False)     # a target is armed; idle aids stay quiet
@@ -57,10 +57,11 @@ class PositioningAid(Widget):
     fraction = AliasProperty(_get_fraction, None, bind=("value", "span"))
 
     def _get_direction(self):
-        # 0 while on target so the bar collapses; +1 offset positive, -1 offset negative.
+        # 0 while on target so the bar collapses; value is target - reading, so a positive
+        # value means the axis is offset negative (-1, left) and negative is positive (+1, right).
         if abs(self.value) <= self.tolerance:
             return 0
-        return 1 if self.value > 0 else -1
+        return -1 if self.value > 0 else 1
 
     direction = AliasProperty(_get_direction, None, bind=("value", "tolerance"))
 
