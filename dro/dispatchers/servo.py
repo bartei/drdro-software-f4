@@ -95,6 +95,7 @@ class ServoDispatcher(SavingDispatcher):
         self.previous_axis_time = time.time()
         self.speed_history = collections.deque(maxlen=4)
         self.previousIndex = 0
+        self.previousTurn = 0      # whole turns travelled by the index moves
         self.step_positions = dict()
         self.positions = dict()
         self.disableControls = True
@@ -171,7 +172,20 @@ class ServoDispatcher(SavingDispatcher):
             self.step_positions[i] = round(self.positions[i] / ratio)
 
         self.previousIndex = 0
+        self.previousTurn = 0
         self.index = 0
+
+    def _index_target(self, turn, index):
+        """Whole steps from index 0 of turn 0 to `index` of `turn`.
+
+        A turn need not be a whole number of steps. Rounding each move would
+        accumulate the error, so moves are differences of these absolute targets.
+        """
+        ratio = Fraction(self.ratioNum, self.ratioDen)
+        turns = turn * Fraction(self.unitsPerTurn) / ratio
+        if turns.denominator == 1:
+            return int(turns) + self.step_positions[index]
+        return round(turns + Fraction(self.positions[index]) / ratio)
 
     def on_update_tick(self, instance, value):
         try:
@@ -237,25 +251,26 @@ class ServoDispatcher(SavingDispatcher):
         self.index = (self.index - 1) % self.divisions
 
     def on_index(self, instance, value):
-        ratio = Fraction(self.ratioNum, self.ratioDen)
         self.index = self.index % self.divisions
 
         index_delta = (self.index - self.previousIndex)
         half_divisions = self.divisions // 2
-        steps_per_turn = (self.unitsPerTurn / ratio)
-        delta = self.step_positions[self.index] - self.step_positions[self.previousIndex]
+        turn = self.previousTurn
 
         if self.preferredDirection > 0:
             if index_delta > half_divisions:
-                delta = -(steps_per_turn - delta)
+                turn -= 1
             if index_delta <= -half_divisions:
-                delta = (delta + steps_per_turn)
+                turn += 1
 
         if self.preferredDirection < 0:
             if index_delta >= half_divisions:
-                delta = -(steps_per_turn - delta)
+                turn -= 1
             if index_delta < -half_divisions:
-                delta = (delta + steps_per_turn)
+                turn += 1
+
+        delta = (self._index_target(turn, self.index)
+                 - self._index_target(self.previousTurn, self.previousIndex))
 
         if delta != 0:
             # Indexing feedrate is the board-owned, persisted servo.idx (capped in the
@@ -266,6 +281,7 @@ class ServoDispatcher(SavingDispatcher):
             self._move_pending = True
             self._move_wait = 0
             self.previousIndex = self.index
+            self.previousTurn = turn
 
     def on_offset(self, instance, value):
         ratio = Fraction(self.ratioNum, self.ratioDen)
