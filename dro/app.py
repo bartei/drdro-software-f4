@@ -116,9 +116,12 @@ class MainApp(App):
         return self.board.get_spindle_axis()
 
     def _sync_input_aliases(self, board, inputs):
-        """Mirror the board's (possibly resized) input list onto the KV-facing aliases."""
+        """Mirror the board's (possibly resized) input list onto the KV-facing aliases and
+        the per-input setup pages (the board can resize after the UI was built)."""
         self.inputs = list(inputs)
         self.scales = list(inputs)
+        if self.manager is not None:
+            self.manager.sync_input_screens(self.inputs)
 
     def build(self):
         self.formats = FormatsDispatcher(id_override="0")
