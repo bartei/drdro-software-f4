@@ -1,5 +1,9 @@
 # drDRO Software (drdro-software-f4)
 
+[![Stable release](https://img.shields.io/github/v/release/bartei/drdro-software-f4?sort=semver&label=stable)](https://github.com/bartei/drdro-software-f4/releases/latest)
+[![Tests](https://github.com/bartei/drdro-software-f4/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/bartei/drdro-software-f4/actions/workflows/release.yml?query=branch%3Amain)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbartei%2Fdrdro-software-f4%2Fbadges%2Fcoverage.json)](https://github.com/bartei/drdro-software-f4/actions/workflows/release.yml?query=branch%3Amain)
+
 A **Kivy-based Digital Read-Out (DRO) and single-axis controller UI** for rotary tables,
 running on Raspberry Pi or desktop (Linux/Windows/macOS). It drives the **drDRO**
 STM32F411 control board ([drdro-firmware-f4](https://github.com/bartei/drdro-firmware-f4))
