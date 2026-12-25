@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v1.9.0-beta.2 (2026-12-25)
+
+### Bug Fixes
+
+- **board**: Size status arrays to the board's scale count and skip error replies
+  ([`c5b5fa3`](https://github.com/bartei/drdro-software-f4/commit/c5b5fa3a3e041525a7874471eab0592e96c7c422))
+
+- **updater**: Retry update until the board acknowledges it
+  ([`b8435bf`](https://github.com/bartei/drdro-software-f4/commit/b8435bffa39485cc2cc118f7bcdd10208502b145))
+
+
 ## v1.9.0-beta.1 (2026-12-23)
 
 ### Bug Fixes
