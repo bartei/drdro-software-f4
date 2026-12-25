@@ -503,7 +503,7 @@ wheels = [
 
 [[package]]
 name = "drdro-software"
-version = "1.9.1b1"
+version = "1.9.1"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
