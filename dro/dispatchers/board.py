@@ -363,8 +363,9 @@ class Board(EventDispatcher):
 
         Mutating the `inputs` ListProperty fires Kivy observers on the main thread (the poll
         loop runs under async_run in that thread), so app.inputs/app.scales resync via the
-        alias binding set up in MainApp.build(). Axes are left as-is; an axis referencing a
-        now-missing input already guards on len(self.inputs)."""
+        alias binding set up in MainApp.build(). Axes hold this same list (not a copy), so they
+        see a grown input at once; an axis referencing a now-missing input guards on
+        len(self.inputs)."""
         n = max(0, int(n))
         cur = len(self.inputs)
         if n == cur:
@@ -496,7 +497,7 @@ class Board(EventDispatcher):
                 ax = AxisDispatcher(
                     board=self, formats=self.formats, servo=self.servo,
                     offset_provider=self.offset_provider,
-                    inputs=list(self.inputs),
+                    inputs=self.inputs,          # live list: follows the board's scale count
                     id_override=axis_id,
                 )
                 self.axes.append(ax)
@@ -506,7 +507,7 @@ class Board(EventDispatcher):
                 ax = AxisDispatcher(
                     board=self, formats=self.formats, servo=self.servo,
                     offset_provider=self.offset_provider,
-                    inputs=list(self.inputs),
+                    inputs=self.inputs,          # live list: follows the board's scale count
                     transform=AxisTransform.identity(i),
                     id_override=f"{i}",
                     axis_name=f"{i}",
@@ -533,7 +534,7 @@ class Board(EventDispatcher):
         ax = AxisDispatcher(
             board=self, formats=self.formats, servo=self.servo,
             offset_provider=self.offset_provider,
-            inputs=list(self.inputs),
+            inputs=self.inputs,          # live list: follows the board's scale count
             transform=transform,
             id_override=f"{axis_id}",
             axis_name=axis_name,
