@@ -21,7 +21,6 @@ from kivy.properties import NumericProperty, BooleanProperty
 
 from dro.dispatchers.saving_dispatcher import SavingDispatcher
 from dro.utils.ctype_calc import uint32_subtract_to_int32
-from dro.utils.constants import SCALES_COUNT
 
 log = Logger.getChild(__name__)
 
@@ -69,6 +68,7 @@ class InputDispatcher(SavingDispatcher):
         # Bindings
         self.board.bind(update_tick=self._on_update_tick)
         self.board.bind(connected=self._on_connected)
+        self.board.bind(write_rejections=self._on_connected)
         self.bind(position=self._update_scaled_value)
         self.bind(ratioNum=self._update_scaled_value)
         self.bind(ratioDen=self._update_scaled_value)
@@ -118,8 +118,11 @@ class InputDispatcher(SavingDispatcher):
             if not self.board.connected:
                 return
 
+            positions = self.board.fast_data_values.get('scaleCurrent') or []
+            if self.inputIndex >= len(positions):
+                return
             self.encoderPrevious = self.encoderCurrent
-            self.encoderCurrent = self.board.fast_data_values['scaleCurrent'][self.inputIndex]
+            self.encoderCurrent = positions[self.inputIndex]
             self.position += uint32_subtract_to_int32(self.encoderCurrent, self.encoderPrevious)
         except Exception as e:
             log.error(f"Unable to update input: {str(e)}")
@@ -144,8 +147,9 @@ class InputDispatcher(SavingDispatcher):
         if self.board.fast_data_values is None:
             return
 
-        steps_per_second = self.board.fast_data_values.get(
-            'scaleSpeed', [0] * SCALES_COUNT
-        )[self.inputIndex]
+        speeds = self.board.fast_data_values.get('scaleSpeed') or []
+        if self.inputIndex >= len(speeds):
+            return
+        steps_per_second = speeds[self.inputIndex]
         self.speed_history.append(steps_per_second)
         self.steps_per_second = sum(self.speed_history) / len(self.speed_history)

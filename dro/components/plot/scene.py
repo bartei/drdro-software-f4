@@ -2,7 +2,7 @@ import math
 
 from kivy.logger import Logger
 from kivy.uix.floatlayout import FloatLayout
-from kivy.properties import BooleanProperty, NumericProperty, ListProperty
+from kivy.properties import AliasProperty, BooleanProperty, DictProperty, NumericProperty, ListProperty
 from kivy.graphics import Color, Line, Ellipse, Rectangle, InstructionGroup
 from kivy.uix.stencilview import StencilView
 
@@ -26,9 +26,12 @@ GRID_SPACING = 50  # world-space mm
 
 class Scene(FloatLayout, StencilView):
     zoom = NumericProperty(1.0)
+    offset_x = NumericProperty(0.0)  # px from the widget centre to the visible centre
     points = ListProperty([])
     scaled_points = ListProperty([])
     selected_point = NumericProperty(0)
+    # Session only. Index by point so even coincident operations are independent.
+    completed = DictProperty({})
     dot_size = NumericProperty(20)
     tool_x = NumericProperty(0.0)
     tool_y = NumericProperty(0.0)
@@ -44,14 +47,59 @@ class Scene(FloatLayout, StencilView):
         self.canvas.add(self._tool_group)
         self.bind(size=self._update_static)
         self.bind(zoom=self._update_static)
+        self.bind(offset_x=self._update_static)
+        self.bind(offset_x=self._update_tool)
         self.bind(points=self._update_static)
         self.bind(selected_point=self._update_static)
+        self.bind(completed=self._update_static)
         self.bind(at_position=self._update_static)
         self.bind(size=self._update_tool)
         self.bind(zoom=self._update_tool)
         self.bind(tool_x=self._update_tool)
         self.bind(tool_y=self._update_tool)
         self.bind(at_position=self._update_tool)
+
+    def _progress_label(self):
+        if not self.points:
+            return "No points"
+        return f"Point {self.selected_point + 1} of {len(self.points)}   ·   {len(self.completed)} done"
+
+    progress_label = AliasProperty(_progress_label, bind=("points", "selected_point", "completed"))
+
+    def step(self, delta: int):
+        """Select the point `delta` places along, wrapping at both ends."""
+        if self.points:
+            self.selected_point = (self.selected_point + delta) % len(self.points)
+
+    def done_and_next(self):
+        """Operator confirms the work at this point; select the next unmarked one.
+
+        Sounds: a chime when this press finishes the last point, a buzz when the
+        point was already marked and the press therefore marked nothing.
+        """
+        i = self.selected_point
+        count = len(self.points)
+        if not 0 <= i < count:
+            return
+        fresh = i not in self.completed
+        if fresh:
+            self.completed[i] = True
+        for step in range(1, count):
+            following = (i + step) % count
+            if following not in self.completed:
+                self.selected_point = following
+                break
+        if not fresh:
+            self.app.buzz()
+        elif len(self.completed) == count:
+            self.app.chime()
+
+    def new_part(self):
+        """Operator starts the same pattern again: forget marks, go to point one."""
+        if not self.points:
+            return
+        self.completed = {}
+        self.selected_point = 0
 
     def _update_static(self, *args):
         self.scaled_points = [
@@ -61,7 +109,7 @@ class Scene(FloatLayout, StencilView):
             ] for item in self.points
         ]
 
-        cx = self.width / 2
+        cx = self.width / 2 + self.offset_x
         cy = self.height / 2
 
         self._static_group.clear()
@@ -115,6 +163,8 @@ class Scene(FloatLayout, StencilView):
                 self._static_group.add(Color(*UNSELECTED_COLOR))
                 arm = 8
                 w = 1
+            if i in self.completed:
+                self._static_group.add(Line(circle=(px, py, 10), width=1.5))
             # Center dot
             self._static_group.add(Ellipse(pos=(px - 3, py - 3), size=(6, 6)))
             # Horizontal arm
@@ -123,7 +173,7 @@ class Scene(FloatLayout, StencilView):
             self._static_group.add(Line(points=[px, py - arm, px, py + arm], width=w))
 
     def _update_tool(self, *args):
-        cx = self.width / 2
+        cx = self.width / 2 + self.offset_x
         cy = self.height / 2
 
         self._tool_group.clear()
@@ -145,7 +195,7 @@ class Scene(FloatLayout, StencilView):
         ))
 
     def on_touch_up(self, touch):
-        touch_x = touch.x - self.width / 2
+        touch_x = touch.x - self.width / 2 - self.offset_x
         touch_y = touch.y - self.height / 2
 
         for i, p in enumerate(self.scaled_points):

@@ -15,7 +15,8 @@ holding:
 
 Applying a profile first auto-saves the current configuration as a timestamped
 backup profile (manual rollback = apply the backup), then replaces the host
-YAML files and pushes the board section to the firmware (``set`` + ``save``).
+YAML files and pushes the board section to the firmware (``set`` + ``save``),
+except servo.mode and scales.sync.
 The caller restarts the app afterwards so every dispatcher rebinds cleanly.
 """
 
@@ -48,6 +49,10 @@ BOARD_PERSISTED_VARS = [
     "servo.idx",
     "servo.mode",
 ]
+
+# Recorded in snapshots but never written back: loading a setup or finishing an
+# update must not start a move. The operator engages these.
+MOTION_VARS = {"servo.mode", "scales.sync"}
 
 # Host-side YAML files that describe the machine (not the device/UI).
 HOST_FILE_PATTERNS = ("Axis-*.yaml", "CoordBar-*.yaml", "ServoBar-*.yaml", "Els-*.yaml")
@@ -199,17 +204,27 @@ class ProfileManager:
             log.warning("Board disconnected — board settings not pushed")
             return False
         conn = self.board.connection
+        refused = []
         for name, value in board_section.items():
             if name not in BOARD_PERSISTED_VARS:
                 log.warning(f"Skipping unknown board variable '{name}'")
                 continue
+            if name in MOTION_VARS:
+                continue
             if isinstance(value, list):
                 for idx, v in enumerate(value):
-                    await conn.set(name, v, idx)
+                    r = await conn.set(name, v, idx)
+                    if r is not None and not r:
+                        refused.append(f"{name} {idx} ({r.error or 'no reply'})")
             else:
-                await conn.set(name, value)
+                r = await conn.set(name, value)
+                if r is not None and not r:
+                    refused.append(f"{name} ({r.error or 'no reply'})")
         r = await conn.save()
-        return bool(r)
+        if refused:
+            self.board.report_write_error(
+                "Profile settings the board did not take: " + ", ".join(refused))
+        return bool(r) and not refused
 
     async def restore_board_settings(self, board_section: dict) -> int:
         """Push back any board values that differ from `board_section` (a prior
@@ -218,7 +233,8 @@ class ProfileManager:
         if not board_section:
             return 0
         current = await self.snapshot_board()
-        changed = {k: v for k, v in board_section.items() if current.get(k) != v}
+        changed = {k: v for k, v in board_section.items()
+                   if k not in MOTION_VARS and current.get(k) != v}
         if not changed:
             return 0
         log.warning(f"Board settings lost after update — restoring {sorted(changed)}")

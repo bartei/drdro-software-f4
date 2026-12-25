@@ -1,0 +1,38 @@
+# Side view of a drill touched off at Z = 0: the point rests on a dotted line.
+# Draws in a square fitted to the widget, so it can sit on any button.
+<TouchOffIcon>:
+    unit: min(self.width, self.height)
+    line_y: self.center_y - 0.26 * self.unit
+    canvas:
+        Color:
+            rgba: self.color
+        # shank and point
+        Line:
+            width: max(self.unit / 40, 1.2)
+            joint: "miter"
+            close: True
+            points: [self.center_x - 0.13 * self.unit, self.line_y + 0.62 * self.unit, self.center_x + 0.13 * self.unit, self.line_y + 0.62 * self.unit, self.center_x + 0.13 * self.unit, self.line_y + 0.17 * self.unit, self.center_x, self.line_y + 0.03 * self.unit, self.center_x - 0.13 * self.unit, self.line_y + 0.17 * self.unit]
+        # two flutes
+        Line:
+            width: max(self.unit / 60, 1)
+            points: [self.center_x - 0.13 * self.unit, self.line_y + 0.32 * self.unit, self.center_x + 0.13 * self.unit, self.line_y + 0.44 * self.unit]
+        Line:
+            width: max(self.unit / 60, 1)
+            points: [self.center_x - 0.13 * self.unit, self.line_y + 0.18 * self.unit, self.center_x + 0.13 * self.unit, self.line_y + 0.30 * self.unit]
+        # Z = 0, dotted
+        Line:
+            width: max(self.unit / 40, 1.2)
+            cap: "none"
+            points: [self.center_x - 0.40 * self.unit, self.line_y, self.center_x - 0.30 * self.unit, self.line_y]
+        Line:
+            width: max(self.unit / 40, 1.2)
+            cap: "none"
+            points: [self.center_x - 0.17 * self.unit, self.line_y, self.center_x - 0.07 * self.unit, self.line_y]
+        Line:
+            width: max(self.unit / 40, 1.2)
+            cap: "none"
+            points: [self.center_x + 0.07 * self.unit, self.line_y, self.center_x + 0.17 * self.unit, self.line_y]
+        Line:
+            width: max(self.unit / 40, 1.2)
+            cap: "none"
+            points: [self.center_x + 0.30 * self.unit, self.line_y, self.center_x + 0.40 * self.unit, self.line_y]

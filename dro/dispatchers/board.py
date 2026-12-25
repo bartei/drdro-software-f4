@@ -39,16 +39,35 @@ from kivy.logger import Logger
 log = Logger.getChild(__name__)
 
 
-def map_sta(resp: Response) -> dict:
+def _same_value(actual: str | None, wanted) -> bool:
+    try:
+        return actual is not None and float(actual) == float(wanted)
+    except (TypeError, ValueError):
+        return False
+
+
+def _per_scale(values: list[int] | None, count: int) -> list[int]:
+    """A per-scale array padded to `count`, so every InputDispatcher index is readable."""
+    values = list(values or [])
+    return values + [0] * (count - len(values))
+
+
+def map_sta(resp: Response, count: int = SCALES_COUNT) -> dict:
     """Map an `sta` response to the legacy `fast_data_values` dict the dispatchers consume.
 
     Keeps the old field names so the dispatcher tick handlers port unchanged:
-      scaleCurrent/scaleSpeed (4-arrays), servoCurrent, servoSpeed, stepsToGo, servoEnable.
-    (`servoEnable` is the firmware's 0/1/2 servoMode — identical semantics.)
+      scaleCurrent/scaleSpeed (per-scale arrays), servoCurrent, servoSpeed, stepsToGo,
+      servoEnable. (`servoEnable` is the firmware's 0/1/2 servoMode — identical semantics.)
+    `count` is the board's scale count (4 on v1.0, 5 on v1.5): the arrays are at least that
+    long, so a 5th input never indexes past a 4-entry default.
     """
+    count = int(count)
+    sync = resp.as_ints("scales.sync")
     return {
-        "scaleCurrent": resp.as_ints("scales.pos") or [0] * SCALES_COUNT,
-        "scaleSpeed": resp.as_ints("scales.speed") or [0] * SCALES_COUNT,
+        # None when the firmware does not report it (or the list is short).
+        "scaleSync": sync if sync and len(sync) >= count else None,
+        "scaleCurrent": _per_scale(resp.as_ints("scales.pos"), count),
+        "scaleSpeed": _per_scale(resp.as_ints("scales.speed"), count),
         "servoCurrent": resp.as_int("servo.pos") or 0,
         "servoSpeed": resp.as_float("servo.speed") or 0.0,
         "stepsToGo": resp.as_int("servo.tgt") or 0,
@@ -270,15 +289,17 @@ class Board(EventDispatcher):
         was_disconnected = not self.connected
         resp = await self.connection.sta()
 
-        if resp.crc_ok:
-            self.fast_data_values = map_sta(resp)
+        if resp:
+            self.fast_data_values = map_sta(resp, self.scale_count)
             await self._poll_diag()
             # Cache BEFORE flipping connected; without a snapshot, retry next poll.
             if not was_disconnected or await self._refresh_settings():
                 self.connected = True
                 self._measure_comm_rate()
         else:
-            # A bad frame may drop the link, but never establishes one.
+            # A bad frame may drop the link, but never establishes one. That includes a
+            # CRC-valid error reply (a turnaround glitch turning `sta` into `unknown command`):
+            # mapping it would zero every position for a frame, so keep the last good data.
             self.connected = self.connected and self.connection.connected
 
         if not self.connected:
@@ -324,7 +345,7 @@ class Board(EventDispatcher):
             # v1.0 firmware doesn't know scales.count → n stays None → keep the default 4.
             n = r.as_int("scales.count")
             if n is None:
-                cnt = await self.connection.get("scales.count")
+                cnt = await self.connection.get("scales.count", optional=True)
                 n = cnt.as_int("scales.count") if cnt.crc_ok else None
             if n is not None:
                 self._apply_scale_count(n)
@@ -359,11 +380,16 @@ class Board(EventDispatcher):
         self.scale_count = n
 
     # ── write / read facade used by the dispatchers ─────────────────
+    # A `set` the board refused or never confirmed. `write_error` is the text for the
+    # operator; `write_rejections` tells dispatchers to show the board's value again.
+    write_error = StringProperty("", force_dispatch=True)
+    write_rejections = NumericProperty(0)
+
     def write(self, name: str, value, idx: int | None = None) -> None:
         """Fire-and-forget live `set` (no flash save). No-op when disconnected."""
         if not self.connected:
             return
-        self._spawn(self.connection.set(name, value, idx))
+        self._spawn(self._checked_set(name, value, idx))
 
     def write_persisted(self, name: str, value, idx: int | None = None) -> None:
         """Live `set` + debounced flash `save` — for board-owned settings on UI change."""
@@ -372,8 +398,39 @@ class Board(EventDispatcher):
         self._spawn(self._set_then_save(name, value, idx))
 
     async def _set_then_save(self, name: str, value, idx: int | None) -> None:
-        await self.connection.set(name, value, idx)
-        self._schedule_save()
+        if await self._checked_set(name, value, idx):
+            self._schedule_save()
+
+    async def _checked_set(self, name: str, value, idx: int | None = None) -> bool:
+        """`set`, and if the board did not take it, say so and re-read the value."""
+        connection = self.connection
+        r = await connection.set(name, value, idx)
+        if r is None or r:
+            return True
+        if r.error == "unknown variable":       # older firmware: nothing to correct
+            log.warning("Board does not know '%s'", name)
+            return False
+        fresh = await connection.get(name)
+        if connection is not self.connection:
+            return False
+        actual = fresh.text(name) if fresh else None
+        if actual is not None and idx is not None:
+            parts = actual.split(",")
+            actual = parts[idx] if idx < len(parts) else None
+        if not r.error and _same_value(actual, value):
+            return True                         # only the reply was lost
+        if fresh and self._settings is not None:
+            self._settings.values[name] = fresh.values.get(name)
+        where = name if idx is None else f"{name} {idx}"
+        reason = f"refused: {r.error}" if r.error else "not confirmed"
+        kept = f" It still has {actual}." if actual is not None else ""
+        self.report_write_error(f"{where} = {value} was {reason}.{kept}")
+        self.write_rejections += 1
+        return False
+
+    def report_write_error(self, text: str) -> None:
+        log.warning("Board write: %s", text)
+        self.write_error = text
 
     def _schedule_save(self) -> None:
         if self._save_task and not self._save_task.done():

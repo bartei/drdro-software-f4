@@ -43,9 +43,8 @@ class Manager(ScreenManager):
         from dro.components.screens.inputs_setup_screen import InputsSetupScreen
         self.add_widget(InputsSetupScreen(name="inputs_setup"))
 
-        from dro.components.screens.input_screen import InputScreen
-        for i in range(len(self.app.inputs)):
-            self.add_widget(InputScreen(name=f"input_{i}", input=self.app.inputs[i]))
+        # One page per input; MainApp re-syncs them when the board reports its scale count.
+        self.sync_input_screens(self.app.inputs)
 
         # Add axes configuration screens
         from dro.components.screens.axes_setup_screen import AxesSetupScreen
@@ -92,6 +91,41 @@ class Manager(ScreenManager):
         from dro.components.plot.plot_screen import PlotScreen
         self.add_widget(PlotScreen(name="plot"))
         self.current = "home"
+
+        from dro.components.popups.write_error import WriteErrorPopup
+        self.write_errors = WriteErrorPopup()
+        self.app.board.bind(write_error=lambda board, text: self.write_errors.show(text))
+
+    def sync_input_screens(self, inputs):
+        """Keep exactly one `input_<i>` page per board input.
+
+        The pages are first built before the board connects, from the 4-input default; a v1.5
+        board then reports 5 scales and Board._apply_scale_count grows the input list. Add the
+        missing pages, re-point existing ones at the current InputDispatcher (a shrink + grow
+        creates new ones), and drop pages past the end — off the screen and out of the back
+        history, so neither can land on a page that no longer exists.
+        """
+        for i, inp in enumerate(inputs):
+            name = f"input_{i}"
+            if not self.has_screen(name):
+                self.add_widget(self._make_input_screen(name, inp))
+            elif self.get_screen(name).input is not inp:
+                self.get_screen(name).input = inp
+
+        stale = []
+        while self.has_screen(f"input_{len(inputs) + len(stale)}"):
+            stale.append(f"input_{len(inputs) + len(stale)}")
+        if not stale:
+            return
+        if self.current in stale:
+            self.current = "inputs_setup"
+        self.previous = [name for name in self.previous if name not in stale]
+        for name in stale:
+            self.remove_widget(self.get_screen(name))
+
+    def _make_input_screen(self, name, inp):
+        from dro.components.screens.input_screen import InputScreen
+        return InputScreen(name=name, input=inp)
 
     def set_previous(self, instance, value):
         self.previous.append(value)

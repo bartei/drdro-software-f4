@@ -1,0 +1,78 @@
+<HoleCell@Label>:
+    font_name: "fonts/iosevka-regular.ttf"
+    font_size: 15
+    halign: "right"
+    valign: "middle"
+    text_size: self.size
+
+<HoleRow>:
+    h_text: ""
+    v_text: ""
+    size_text: ""
+    ink: (0.102, 0.102, 0.180, 1) if self.selected else ((0.3, 0.9, 0.4, 1) if self.done else (1, 1, 1, 1))
+    padding: 4, 0, 10, 0
+    spacing: 4
+    canvas.before:
+        Color:
+            rgba: (1.0, 0.8, 0.208, 1) if self.selected else (0, 0, 0, 0)
+        Rectangle:
+            pos: self.pos
+            size: self.size
+    HoleCell:
+        size_hint_x: None
+        width: 26
+        color: root.ink
+        text: str(root.index + 1) + ("*" if root.done else " ")
+    HoleCell:
+        color: root.ink
+        text: root.h_text
+    HoleCell:
+        color: root.ink
+        text: root.v_text
+    HoleCell:
+        size_hint_x: None
+        width: 50 if root.size_text else 0
+        opacity: 1 if root.size_text else 0
+        color: root.ink
+        text: root.size_text
+
+<HoleTable>:
+    orientation: "vertical"
+    canvas.before:
+        Color:
+            rgba: 0.102, 0.102, 0.180, 0.85
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    BoxLayout:
+        size_hint_y: None
+        height: 24
+        padding: 4, 0, 10, 0
+        spacing: 4
+        HoleCell:
+            size_hint_x: None
+            width: 26
+            text: "# "
+        HoleCell:
+            id: h_name
+        HoleCell:
+            id: v_name
+        HoleCell:
+            size_hint_x: None
+            width: 50 if root.sized else 0
+            opacity: 1 if root.sized else 0
+            text: "Ø"
+
+    RecycleView:
+        id: list
+        viewclass: "HoleRow"
+        do_scroll_x: False
+        bar_width: 6
+        scroll_type: ["bars", "content"]
+        RecycleBoxLayout:
+            orientation: "vertical"
+            default_size: None, 40
+            default_size_hint: 1, None
+            size_hint_y: None
+            height: self.minimum_height

@@ -2,6 +2,133 @@
 
 <!-- version list -->
 
+## v1.9.0-beta.4 (2026-12-25)
+
+
+## v1.9.0-beta.3 (2026-12-25)
+
+### Bug Fixes
+
+- **ui**: Add input setup pages when the board reports more scales
+  ([`b586590`](https://github.com/bartei/drdro-software-f4/commit/b586590bed4d27231fb17e6ce071b3886cced9b6))
+
+
+## v1.9.0-beta.2 (2026-12-25)
+
+### Bug Fixes
+
+- **board**: Size status arrays to the board's scale count and skip error replies
+  ([`c5b5fa3`](https://github.com/bartei/drdro-software-f4/commit/c5b5fa3a3e041525a7874471eab0592e96c7c422))
+
+- **updater**: Retry update until the board acknowledges it
+  ([`b8435bf`](https://github.com/bartei/drdro-software-f4/commit/b8435bffa39485cc2cc118f7bcdd10208502b145))
+
+
+## v1.9.0-beta.1 (2026-12-23)
+
+### Bug Fixes
+
+- **axis**: Do not rewrite sync ratios on connect or unit change
+  ([`76aa9f6`](https://github.com/bartei/drdro-software-f4/commit/76aa9f660cd81326eef21ff3cbab6fc317bbecca))
+
+- **axis**: Show the live sync flags from sta
+  ([`a75beb8`](https://github.com/bartei/drdro-software-f4/commit/a75beb8f0c14fd79e912a67a3f310ad0ed10cd8e))
+
+- **board**: Report a setting the board refused
+  ([`763dda9`](https://github.com/bartei/drdro-software-f4/commit/763dda9dc8d76955185ebf8fb68881a9e11bccf9))
+
+- **comms**: Don't retry the optional scales.count question
+  ([`07bd026`](https://github.com/bartei/drdro-software-f4/commit/07bd026d37e4ab3f88364fa861c060d9cb50cbda))
+
+- **connection**: Keep typed text and keep Apply in view
+  ([`0ae09bf`](https://github.com/bartei/drdro-software-f4/commit/0ae09bfd7bfa2f89f7226b66b9ddcdc630c2fffd))
+
+- **connection**: Keep typed text and keep Apply in view
+  ([`b638bbd`](https://github.com/bartei/drdro-software-f4/commit/b638bbd8231e92a26e7128c4c948b6ed93b6c0cf))
+
+- **dro**: Keep the speed readout one width
+  ([`3064733`](https://github.com/bartei/drdro-software-f4/commit/3064733e72512f18e94a80e32a2b3b8b5c5c8b58))
+
+- **dxf**: Skip entities with absurd coordinates
+  ([`60b1e07`](https://github.com/bartei/drdro-software-f4/commit/60b1e07dd227918952220afd430571bf1dfb4561))
+
+- **jog**: Release the jog latch on disconnect or mode change
+  ([`eae4a9a`](https://github.com/bartei/drdro-software-f4/commit/eae4a9a715747eb28ff266804406d4abf0ae63b6))
+
+- **keypad**: Stop listening to the keyboard when the popup closes
+  ([`5cb39e1`](https://github.com/bartei/drdro-software-f4/commit/5cb39e1b2583f1b5f325168f7220f389d74f0aad))
+
+- **plot**: Count holes consistently on arcs and full circles
+  ([`9669876`](https://github.com/bartei/drdro-software-f4/commit/9669876592b1cd522742240f49ab8ce03fe5de9d))
+
+- **plot**: Keep spindle axes out of the plane cycle
+  ([`0febb55`](https://github.com/bartei/drdro-software-f4/commit/0febb554e031b961becf4e4e04de0060a89f70bf))
+
+- **plot**: Make the zoom step a setting, default 25%
+  ([`8c8b854`](https://github.com/bartei/drdro-software-f4/commit/8c8b854bdd5d9a739b20bc7deb6fa35259177ec0))
+
+- **plot**: Narrower hole table, legible buttons, fit zoom on load
+  ([`b20208a`](https://github.com/bartei/drdro-software-f4/commit/b20208a92d554aa5abbea000d0edeedc20287bd1))
+
+- **plot**: Never let the zoom reach 0
+  ([`52fb7f1`](https://github.com/bartei/drdro-software-f4/commit/52fb7f1edf3245321f88b2f8221cef475f40a286))
+
+- **plot**: Sort the DXF file list ignoring case
+  ([`0e6772b`](https://github.com/bartei/drdro-software-f4/commit/0e6772b115d4fb39a0fc21922d2607c92bdf06cd))
+
+- **plot**: Touch-sized DXF file browser
+  ([`88b0777`](https://github.com/bartei/drdro-software-f4/commit/88b0777956f0bb16f556b13104b5630b11914319))
+
+- **plot**: Wheel zooms only the visible plot, once per notch
+  ([`295e21b`](https://github.com/bartei/drdro-software-f4/commit/295e21b4877380d3c6d5da62cd7a82d1ecba6a92))
+
+- **profiles**: Never write servo.mode or scales.sync
+  ([`ae34cab`](https://github.com/bartei/drdro-software-f4/commit/ae34cab99b079ea61e4998b6c644c486701615d2))
+
+- **servo**: Do not write servo.mode back when adopting board state
+  ([`95ffd98`](https://github.com/bartei/drdro-software-f4/commit/95ffd9869bf8e46493ba7098449b7fe22d9b5b24))
+
+### Features
+
+- **plot**: Add New part to clear marks and return to point one
+  ([`cf9450b`](https://github.com/bartei/drdro-software-f4/commit/cf9450b71774a32e8fdf740d67e78723c6e7ec87))
+
+- **plot**: Done/Next skips marked holes and sounds the end
+  ([`3637705`](https://github.com/bartei/drdro-software-f4/commit/3637705b0026b6c60d8a3be12b9837fbb3d9e701))
+
+- **plot**: Draw a touch-off icon on the zero Z button
+  ([`cf8286f`](https://github.com/bartei/drdro-software-f4/commit/cf8286fbacfc16eb1fbcbda8ed28b00733474f2d))
+
+- **plot**: Find drill centres in ASCII DXF drawings
+  ([`7d62ec2`](https://github.com/bartei/drdro-software-f4/commit/7d62ec29b5f391395d125232a531ef9fe6c7a4d3))
+
+- **plot**: Hold a done row in the hole table to unmark it
+  ([`d45d344`](https://github.com/bartei/drdro-software-f4/commit/d45d344ef09c711bbea76dccd5d2014895cf14aa))
+
+- **plot**: Import DXF hole centres with size tabs and drilling order
+  ([`1da0fa5`](https://github.com/bartei/drdro-software-f4/commit/1da0fa578b35bccf182fdfbe38568753387c78b8))
+
+- **plot**: Let the operator mark completed points and undo marks
+  ([`e1346d7`](https://github.com/bartei/drdro-software-f4/commit/e1346d7078f0570f52db68a50d22027a64e85ba7))
+
+- **plot**: Load menu, hole table and an All sizes tab
+  ([`c31dc26`](https://github.com/bartei/drdro-software-f4/commit/c31dc266c18b06bb6f9e3ced1027efe2c13812c3))
+
+- **plot**: Recognise holes drawn as loose lines, arcs and polylines
+  ([`89382a7`](https://github.com/bartei/drdro-software-f4/commit/89382a72eea1a3ce062aa068910122c8919fb995))
+
+- **plot**: Size tabs and Clear Done in the side column, order presets
+  ([`b4a61ee`](https://github.com/bartei/drdro-software-f4/commit/b4a61ee0adb42ac25c83733c86efe9d7a7f2780e))
+
+- **plot**: Step buttons by the hole table, Clear Done in the toolbar
+  ([`fd545f2`](https://github.com/bartei/drdro-software-f4/commit/fd545f2590323eafd64a29805c04d110b6b5c34b))
+
+### Testing
+
+- **plot**: Store DXF fixtures with LF, cover CRLF in the test
+  ([`bdada24`](https://github.com/bartei/drdro-software-f4/commit/bdada244f91e5f4fa9cd49817e52cb5fa5916498))
+
+
 ## v1.8.4 (2026-12-22)
 
 ### Bug Fixes

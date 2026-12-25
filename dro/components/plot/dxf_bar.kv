@@ -1,0 +1,22 @@
+<DxfSizeTab@Button>:
+    size_hint_x: None
+    width: 111
+    halign: "center"
+    font_size: 14
+
+# Sits under the hole table. The size tabs scroll sideways.
+<DxfBar>:
+    size_hint_y: None
+    height: 52 if self.shown else 0
+    opacity: 1 if self.shown else 0
+    disabled: not self.shown
+
+    ScrollView:
+        do_scroll_y: False
+        bar_width: 4
+        scroll_type: ["bars", "content"]
+        BoxLayout:
+            id: tab_box
+            size_hint_x: None
+            width: self.minimum_width
+            spacing: 4

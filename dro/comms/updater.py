@@ -17,6 +17,7 @@ reported through callbacks (the UI wraps them with @mainthread).
 """
 from __future__ import annotations
 
+import logging
 import ssl
 import time
 from dataclasses import dataclass
@@ -25,6 +26,8 @@ import aiohttp
 import certifi
 
 from dro.comms.ymodem import ymodem_send
+
+log = logging.getLogger(__name__)
 
 # Verify TLS against certifi's CA bundle — robust across platforms (notably NixOS, where
 # Python doesn't pick up the system CA store automatically).
@@ -177,26 +180,63 @@ def _cli(ser, cmd, timeout=3.0, retries=3) -> dict:
     return resp
 
 
+# The app answers `update` within a few ms; the bootloader greets once the handoff reboots it.
+_UPDATE_ACK_TIMEOUT = 1.0
+_BOOTLOADER_GREET_TIMEOUT = 8.0
+_UPDATE_ATTEMPTS = 3
+
+
+def _read_until(ser, buf: bytes, done, timeout: float) -> bytes:
+    """Append bytes to `buf` until `done(buf)` holds or `timeout` passes; return the buffer."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and not done(buf):
+        buf += ser.read(1)
+    return buf
+
+
+def _greeted(buf: bytes) -> bool:
+    # "bootloader" AND the frame terminator (\n\n): the substring match tolerates a glitched
+    # first greeting byte, and the terminator means the bootloader is back in RX.
+    return b"bootloader" in buf and buf.endswith(b"\n\n")
+
+
 def _enter_bootloader(ser, status):
+    """Hand the board off to its bootloader and wait for the `bootloader=ready` greeting.
+
+    `update` is retried while the app hasn't acknowledged it: RS-485 is half-duplex, so a
+    command sent while the board is talking (unsolicited log output) or a byte dropped in the
+    turnaround never reaches the parser. Once `update=ready` is seen the handoff is under way
+    and `update` is never resent — the bootloader would only answer it with an error.
+    """
     status("Requesting update — entering bootloader…")
-    ser.reset_input_buffer()
-    ser.write(b"update\r")
-    ser.flush()
-    # Wait until we've seen "bootloader" AND the frame terminator (\n\n): the substring match
-    # tolerates a glitched first greeting byte, and the terminator means the bootloader is
-    # back in RX before we send a command.
-    deadline = time.monotonic() + 8.0
-    buf = b""
-    while time.monotonic() < deadline:
-        c = ser.read(1)
-        if not c:
-            continue
-        buf += c
-        if b"bootloader" in buf and buf.endswith(b"\n\n"):
+    for attempt in range(1, _UPDATE_ATTEMPTS + 1):
+        ser.reset_input_buffer()
+        ser.write(b"update\r")
+        ser.flush()
+        buf = _read_until(ser, b"", lambda b: b"update=ready" in b or _greeted(b),
+                          _UPDATE_ACK_TIMEOUT)
+        if b"update=ready" in buf or b"bootloader" in buf:
+            buf = _read_until(ser, buf, _greeted, _BOOTLOADER_GREET_TIMEOUT)
+            if not _greeted(buf):
+                raise UpdaterError("board acknowledged `update` but the bootloader did not "
+                                   "announce itself ('bootloader=ready')")
             time.sleep(0.15)
             ser.reset_input_buffer()
             return
-    raise UpdaterError("bootloader did not announce itself ('bootloader=ready')")
+        log.warning("`update` not acknowledged (attempt %d/%d) — got %r",
+                    attempt, _UPDATE_ATTEMPTS, buf[-80:])
+        time.sleep(0.15)
+
+    # No acknowledgement at all: the board may already be sitting in its bootloader (it has no
+    # timeout) after an interrupted attempt. Only the bootloader has `info` (on both boards).
+    try:
+        info = _cli(ser, "info", timeout=1.0, retries=2)
+    except UpdaterError:
+        info = {}                           # the app answered: not in the bootloader
+    if "bank.active" in info:
+        log.info("Board is already in its bootloader — continuing")
+        return
+    raise UpdaterError(f"board did not acknowledge `update` after {_UPDATE_ATTEMPTS} attempts")
 
 
 class FirmwareUpdater:

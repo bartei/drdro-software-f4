@@ -1,5 +1,6 @@
 import os
 
+from kivy.clock import Clock
 from kivy.app import App
 from kivy.config import Config
 from kivy.resources import resource_add_path
@@ -72,6 +73,19 @@ class MainApp(App):
         from dro.utils import tone
         tone.play_tone(880, 40, self.formats.volume)
 
+    def buzz(self):
+        """Low tone: that press did nothing."""
+        from dro.utils import tone
+        tone.play_tone(180, 300, self.formats.volume)
+
+    def chime(self):
+        """Three rising notes: the whole job is done."""
+        from dro.utils import tone
+        for i, freq in enumerate((660, 880, 1320)):
+            ms = 450 if i == 2 else 140
+            Clock.schedule_once(
+                lambda _, f=freq, m=ms: tone.play_tone(f, m, self.formats.volume), 0.08 + 0.15 * i)
+
     @staticmethod
     def load_help(help_file_name):
         """
@@ -102,9 +116,12 @@ class MainApp(App):
         return self.board.get_spindle_axis()
 
     def _sync_input_aliases(self, board, inputs):
-        """Mirror the board's (possibly resized) input list onto the KV-facing aliases."""
+        """Mirror the board's (possibly resized) input list onto the KV-facing aliases and
+        the per-input setup pages (the board can resize after the UI was built)."""
         self.inputs = list(inputs)
         self.scales = list(inputs)
+        if self.manager is not None:
+            self.manager.sync_input_screens(self.inputs)
 
     def build(self):
         self.formats = FormatsDispatcher(id_override="0")

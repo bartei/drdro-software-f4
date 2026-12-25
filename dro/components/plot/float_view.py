@@ -1,9 +1,12 @@
 from kivy.logger import Logger
 from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.modalview import ModalView
 import math
 
-from kivy.properties import BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
+from kivy.clock import Clock
+
+from kivy.properties import BoundedNumericProperty, BooleanProperty, ListProperty, NumericProperty, ObjectProperty, StringProperty
 
 from dro.components.plot import position_mm
 from dro.dispatchers.circle_pattern import CirclePatternDispatcher
@@ -15,6 +18,33 @@ log = Logger.getChild(__name__)
 load_kv(__file__)
 
 
+# Zoom only ever changes by multiplication, so a 0 would never recover.
+# Kivy keeps these bounds as C floats, so both must be exact in binary.
+ZOOM_MIN, ZOOM_MAX = 0.125, 50.0
+
+
+def zoom_property():
+    """1.0 is 100%; out-of-range values are pulled back to the nearest limit."""
+    return BoundedNumericProperty(
+        1.0, min=ZOOM_MIN, max=ZOOM_MAX,
+        errorhandler=lambda value: min(max(value, ZOOM_MIN), ZOOM_MAX))
+
+
+FIT_MARGIN = 0.85  # the farthest hole sits this far out from the centre
+
+
+def fit_zoom(points, width: float, height: float) -> float:
+    """Zoom (px per mm) showing every point in a `width` by `height` area that has
+    the origin at its centre. There is no panning, so the origin stays put."""
+    reach_x = max((abs(x) for x, _ in points), default=0.0)
+    reach_y = max((abs(y) for _, y in points), default=0.0)
+    limits = [half / reach for half, reach in ((width / 2, reach_x), (height / 2, reach_y))
+              if reach > 1e-9]
+    if not limits:
+        return 1.0
+    return min(max(min(limits) * FIT_MARGIN, ZOOM_MIN), ZOOM_MAX)
+
+
 class FloatView(FloatLayout):
     scene_canvas = ObjectProperty(None)
     mouse_position = ListProperty([0, 0])
@@ -23,7 +53,11 @@ class FloatView(FloatLayout):
     line_pattern = ObjectProperty(LinePatternDispatcher(id_override="0"))
     active_pattern = StringProperty("circle")
     active_points = ListProperty([])
-    zoom = NumericProperty(1.0)
+    point_diameters = ListProperty([])  # mm per point, when the points mix sizes
+    dxf_source = ObjectProperty(None, allownone=True)  # DxfBar, for the "dxf" pattern
+    zoom = zoom_property()
+    # Buttons and hole table. Fixed, so the drawing does not move between tabs.
+    column_width = NumericProperty(230)
     tool_x = NumericProperty(0)
     tool_y = NumericProperty(0)
     tool_z = NumericProperty(0)
@@ -41,7 +75,11 @@ class FloatView(FloatLayout):
         self._plane_index = 0
         self._pinch_touches = {}
         self._pinch_distance = 0
+        self._fit_wanted = False
+        # A frame later, so the layout has its final size.
+        self._fit_later = Clock.create_trigger(self._fit)
         super().__init__(**kwargs)
+        self.bind(size=lambda *_: self._fit_wanted and self._fit_later())
         Window.bind(on_motion=self.on_motion)
         self.circle_pattern.recalculate()
         self.rect_pattern.recalculate()
@@ -78,6 +116,12 @@ class FloatView(FloatLayout):
                 self.at_position = False
         else:
             self.at_position = False
+
+    def clear_done(self):
+        """"Clear Done": forget all marks and go back to the first point."""
+        self.scene_canvas.new_part()
+        if self.dxf_source is not None:
+            self.dxf_source.new_part()      # the other sizes too
 
     def build_plane_pairs(self):
         """(Re)list the planes, staying on the current one if it is still valid.
@@ -116,6 +160,8 @@ class FloatView(FloatLayout):
         # Clamp to valid range in case axes were removed
         h = min(h, len(axes) - 1) if axes else 0
         v = min(v, len(axes) - 1) if axes else 0
+        if (h, v) != (self.plane_h_index, self.plane_v_index):
+            self.scene_canvas.completed = {}
         self.plane_h_index = h
         self.plane_v_index = v
         self.plane_h_label = axes[h].axis_name if h < len(axes) else "?"
@@ -123,17 +169,50 @@ class FloatView(FloatLayout):
         self.plane_label = f"{self.plane_h_label}-{self.plane_v_label}"
 
     def update_active_points(self, *args):
+        if self.active_pattern == "dxf":
+            self.dxf_source.show()  # keeps each size's marks
+            self.request_fit()
+            return
+        self.point_diameters = []
         if self.scene_canvas is not None:
             self.scene_canvas.selected_point = 0
+            self.scene_canvas.completed = {}
         if self.active_pattern == "circle":
             self.active_points = self.circle_pattern.points
         elif self.active_pattern == "line":
             self.active_points = self.line_pattern.points
         else:
             self.active_points = self.rect_pattern.points
+        self.request_fit()
+
+    def request_fit(self):
+        """New holes: choose a zoom that shows them, once the layout has settled."""
+        self._fit_wanted = True
+        self._fit_later()
+
+    def _fit(self, *args):
+        coords = self.ids.get("coords")
+        if coords is None:
+            return
+        width = self.width - (coords.width + 10) - (self.column_width + 10)
+        if width < 100:
+            return                  # not on screen yet; the size binding retries
+        self._fit_wanted = False
+        points = self.active_points
+        if self.active_pattern == "dxf" and self.dxf_source.job is not None:
+            points = self.dxf_source.job.tabs[0].points   # every size, not one tab
+        self.zoom = fit_zoom(points, width, self.height)
+
+    def _on_table(self, x, y):
+        """Over the hole table or the size tabs, which scroll for themselves."""
+        widgets = (self.ids.get(name) for name in ("hole_table", "dxf_bar", "order", "clear_done"))
+        return any(w is not None and not w.disabled and w.collide_point(x, y) for w in widgets)
 
     def on_touch_down(self, touch):
-        if not self.collide_point(*touch.pos):
+        if (not self.collide_point(*touch.pos) or self._on_table(*touch.pos)
+                or getattr(touch, "is_mouse_scrolling", False)):
+            # A finger on the table scrolls or picks a row, and a wheel notch arrives
+            # as a touch too. Neither is a pinch finger.
             return super().on_touch_down(touch)
 
         self._pinch_touches[touch.uid] = touch
@@ -157,7 +236,7 @@ class FloatView(FloatLayout):
                 points[0].x - points[1].x,
                 points[0].y - points[1].y,
             )
-            if self._pinch_distance > 0:
+            if self._pinch_distance > 0 and new_distance > 0:
                 scale = new_distance / self._pinch_distance
                 self.zoom *= scale
                 self._pinch_distance = new_distance
@@ -178,8 +257,15 @@ class FloatView(FloatLayout):
         self.zoom *= (1.0 + percent / 100.0) ** direction
 
     def on_motion(self, window, etype, event):
-        # will receive all motion events.
-        if self.collide_point(window.mouse_pos[0], window.mouse_pos[1]):
+        # Window-wide events: act only for the plot the operator is looking at, not
+        # for a list scrolled in a popup above it, the hole table, or another screen.
+        # A wheel notch sends "begin" and "end"; count it once.
+        if etype != "begin" or self.app.manager.current != "plot":
+            return
+        if any(isinstance(child, ModalView) for child in Window.children):
+            return
+        if (self.collide_point(window.mouse_pos[0], window.mouse_pos[1])
+                and not self._on_table(window.mouse_pos[0], window.mouse_pos[1])):
             if event.device == 'mouse' and event.button in ('scrollup', 'scrolldown'):
                 if event.button == 'scrollup':
                     self.zoom_step(-1)
