@@ -28,10 +28,40 @@ jobs:
       - name: Sync dependencies
         run: uv sync
 
-      - name: Run tests
+      - name: Run tests (with coverage)
         env:
           KIVY_NO_ARGS: "1"
-        run: uv run pytest -q
+        run: uv run coverage run -m pytest -q
+
+      - name: Coverage report (job summary)
+        run: |
+          {
+            echo "## Coverage"
+            uv run coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # README coverage badge: a shields.io endpoint JSON on the single-commit `badges` branch
+      # (no third-party service). Published from main only, so the badge tracks the stable line;
+      # `badges` is not a release branch, so this push triggers nothing.
+      - name: Publish coverage badge
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pct=$(uv run coverage report --format=total)
+          if   [ "$pct" -ge 80 ]; then color=brightgreen
+          elif [ "$pct" -ge 60 ]; then color=yellow
+          elif [ "$pct" -ge 40 ]; then color=orange
+          else color=red; fi
+          dir=$(mktemp -d) && cd "$dir"
+          git init -q -b badges
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' \
+            "$pct" "$color" > coverage.json
+          git add coverage.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "coverage ${pct}%"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
 
   release:
     needs: test

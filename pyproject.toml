@@ -38,6 +38,11 @@ packages = ["dro"]
 pythonpath = ["."]
 testpaths = ["tests"]
 
+# `uv run coverage run -m pytest` measures the app package only (CI publishes the total as
+# the README badge — see the Release workflow).
+[tool.coverage.run]
+source = ["dro"]
+
 # push to dev  -> next version as a BETA prerelease (vX.Y.Z-beta.N, GitHub prerelease)
 # push to main -> OFFICIAL stable release (vX.Y.Z)
 # Same tooling/flow as drdro-arch and drdro-firmware-f4. Stable release notes fold in the
