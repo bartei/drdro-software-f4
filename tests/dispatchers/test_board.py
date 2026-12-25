@@ -131,6 +131,32 @@ def test_apply_scale_count_equal_is_noop():
     assert list(b.inputs) == before and b.scale_count == 4
 
 
+def test_startup_axis_follows_a_fifth_input():
+    """Axes are built before the board connects (4 inputs). A sum of inputs 3 + 4 on a 5-scale
+    board must include input 4 once the board reports it, without a restart."""
+    from dro.dispatchers.axis_transform import AxisTransform
+    b = _make_board(transport="serial", port="/dev/null")
+    ax = b.axes[3]
+    b._apply_scale_count(5)
+    ax.transform = AxisTransform.sum(3, 4)
+    b.inputs[3].position = 100
+    b.inputs[4].position = 1000
+    assert ax._raw_axis_value() == 1100.0
+
+
+def test_added_axis_drops_a_removed_input():
+    # Swapping back to a 4-scale board: the axis keeps its setting but stops reading input 4.
+    from dro.dispatchers.axis_transform import AxisTransform
+    b = _make_board(transport="serial", port="/dev/null")
+    b._apply_scale_count(5)
+    ax = b.add_axis(transform=AxisTransform.identity(4))
+    b.inputs[4].position = 1000
+    assert ax._raw_axis_value() == 1000.0
+    b._apply_scale_count(4)
+    assert ax._raw_axis_value() == 0.0
+    assert ax.transform.primary_input == 4
+
+
 # ── v1.5: live reconfigure (serial ↔ tcp without app restart) ────────
 def test_reconfigure_serial_to_tcp():
     b = _make_board(transport="serial", port="/dev/null")

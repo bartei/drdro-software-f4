@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.9.1-beta.1 (2026-12-25)
+
+### Bug Fixes
+
+- **axis**: Share the board's live input list so axes see a 5th input
+  ([`d416a50`](https://github.com/bartei/drdro-software-f4/commit/d416a505c5dd7b9b2e8b4c3b36474ff3972e2c22))
+
+
 ## v1.9.0 (2026-12-25)
 
 
