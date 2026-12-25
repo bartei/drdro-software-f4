@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.9.0-beta.3 (2026-12-25)
+
+### Bug Fixes
+
+- **ui**: Add input setup pages when the board reports more scales
+  ([`b586590`](https://github.com/bartei/drdro-software-f4/commit/b586590bed4d27231fb17e6ce071b3886cced9b6))
+
+
 ## v1.9.0-beta.2 (2026-12-25)
 
 ### Bug Fixes
