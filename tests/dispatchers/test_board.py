@@ -53,6 +53,28 @@ def test_map_sta_defaults_on_empty():
     assert fd["servoCurrent"] == 0 and fd["stepsToGo"] == 0 and fd["servoEnable"] == 0
 
 
+def test_map_sta_sizes_arrays_to_the_board_scale_count():
+    # v1.5 reports 5 scales: the 5th input must be readable even when a field is missing.
+    fd = map_sta(_frame(["scales.pos=10,20,30,40,50"]), count=5)
+    assert fd["scaleCurrent"] == [10, 20, 30, 40, 50]
+    assert fd["scaleSpeed"] == [0, 0, 0, 0, 0]
+
+
+def test_map_sta_pads_a_short_array():
+    fd = map_sta(_frame(["scales.pos=10,20,30,40"]), count=5)
+    assert fd["scaleCurrent"] == [10, 20, 30, 40, 0]
+
+
+def test_map_sta_accepts_float_count():
+    # scale_count is a Kivy NumericProperty; it must not break list sizing.
+    assert map_sta(_frame([]), count=5.0)["scaleCurrent"] == [0] * 5
+
+
+def test_map_sta_keeps_sync_on_a_five_scale_board():
+    assert map_sta(_frame(["scales.sync=0,1,0,0,1"]), count=5)["scaleSync"] == [0, 1, 0, 0, 1]
+    assert map_sta(_frame(["scales.sync=0,1,0,0"]), count=5)["scaleSync"] is None
+
+
 def test_cached_scalar_and_array():
     # Build a bare Board (no __init__) just to exercise cached() against a settings snapshot.
     b = Board.__new__(Board)

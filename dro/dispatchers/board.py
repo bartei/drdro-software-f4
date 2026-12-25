@@ -46,19 +46,28 @@ def _same_value(actual: str | None, wanted) -> bool:
         return False
 
 
-def map_sta(resp: Response) -> dict:
+def _per_scale(values: list[int] | None, count: int) -> list[int]:
+    """A per-scale array padded to `count`, so every InputDispatcher index is readable."""
+    values = list(values or [])
+    return values + [0] * (count - len(values))
+
+
+def map_sta(resp: Response, count: int = SCALES_COUNT) -> dict:
     """Map an `sta` response to the legacy `fast_data_values` dict the dispatchers consume.
 
     Keeps the old field names so the dispatcher tick handlers port unchanged:
-      scaleCurrent/scaleSpeed (4-arrays), servoCurrent, servoSpeed, stepsToGo, servoEnable.
-    (`servoEnable` is the firmware's 0/1/2 servoMode — identical semantics.)
+      scaleCurrent/scaleSpeed (per-scale arrays), servoCurrent, servoSpeed, stepsToGo,
+      servoEnable. (`servoEnable` is the firmware's 0/1/2 servoMode — identical semantics.)
+    `count` is the board's scale count (4 on v1.0, 5 on v1.5): the arrays are at least that
+    long, so a 5th input never indexes past a 4-entry default.
     """
+    count = int(count)
     sync = resp.as_ints("scales.sync")
     return {
         # None when the firmware does not report it (or the list is short).
-        "scaleSync": sync if sync and len(sync) == SCALES_COUNT else None,
-        "scaleCurrent": resp.as_ints("scales.pos") or [0] * SCALES_COUNT,
-        "scaleSpeed": resp.as_ints("scales.speed") or [0] * SCALES_COUNT,
+        "scaleSync": sync if sync and len(sync) >= count else None,
+        "scaleCurrent": _per_scale(resp.as_ints("scales.pos"), count),
+        "scaleSpeed": _per_scale(resp.as_ints("scales.speed"), count),
         "servoCurrent": resp.as_int("servo.pos") or 0,
         "servoSpeed": resp.as_float("servo.speed") or 0.0,
         "stepsToGo": resp.as_int("servo.tgt") or 0,
@@ -280,15 +289,17 @@ class Board(EventDispatcher):
         was_disconnected = not self.connected
         resp = await self.connection.sta()
 
-        if resp.crc_ok:
-            self.fast_data_values = map_sta(resp)
+        if resp:
+            self.fast_data_values = map_sta(resp, self.scale_count)
             await self._poll_diag()
             # Cache BEFORE flipping connected; without a snapshot, retry next poll.
             if not was_disconnected or await self._refresh_settings():
                 self.connected = True
                 self._measure_comm_rate()
         else:
-            # A bad frame may drop the link, but never establishes one.
+            # A bad frame may drop the link, but never establishes one. That includes a
+            # CRC-valid error reply (a turnaround glitch turning `sta` into `unknown command`):
+            # mapping it would zero every position for a frame, so keep the last good data.
             self.connected = self.connected and self.connection.connected
 
         if not self.connected:

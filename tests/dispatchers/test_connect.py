@@ -11,6 +11,7 @@ class _Conn:
 
     def __init__(self, sta_ok=True, settings_ok=True):
         self.sta_ok, self.settings_ok = sta_ok, settings_ok
+        self.sta_lines = ["servo.mode=0"]
 
     def _reply(self, ok, lines):
         r = _frame(lines)
@@ -21,7 +22,7 @@ class _Conn:
         return self._reply(True, [])
 
     async def sta(self):
-        return self._reply(self.sta_ok, ["servo.mode=0"])
+        return self._reply(self.sta_ok, self.sta_lines)
 
     async def settings(self):
         return self._reply(self.settings_ok, ["scales.sync=0,0,0,0", "scales.count=4"])
@@ -67,3 +68,28 @@ def test_one_bad_status_does_not_drop_a_healthy_link():
     conn.sta_ok = False
     asyncio.run(b.poll_once())
     assert b.connected is True
+
+
+def test_crc_valid_error_reply_keeps_the_last_positions():
+    """A turnaround glitch can turn `sta` into a CRC-valid `unknown command` reply. Mapping it
+    would read every position as 0 for a frame (and index past a 4-entry default on a
+    5-scale board), so the last good data must stay and the link must stay up."""
+    conn = _Conn()
+    b = _board(conn)
+    conn.sta_lines = ["scales.pos=10,20,30,40", "scales.speed=1,2,3,4"]
+    asyncio.run(b.poll_once())
+    assert b.connected is True
+    good = b.fast_data_values
+    conn.sta_lines = ["error=unknown command"]
+    asyncio.run(b.poll_once())
+    assert b.fast_data_values is good
+    assert b.connected is True
+
+
+def test_status_is_sized_to_the_board_scale_count():
+    conn = _Conn()
+    b = _board(conn)
+    b._apply_scale_count(5)
+    conn.sta_lines = ["scales.pos=10,20,30,40,50"]
+    asyncio.run(b.poll_once())
+    assert len(b.fast_data_values["scaleSpeed"]) == 5
