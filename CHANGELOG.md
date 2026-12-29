@@ -2,6 +2,24 @@
 
 <!-- version list -->
 
+## v1.9.2 (2026-12-29)
+
+### Bug Fixes
+
+- **servo**: Send whole steps for index moves
+  ([`24b95d1`](https://github.com/bartei/drdro-software-f4/commit/24b95d164d298e496d9adab9304b3d9891458120))
+
+### Continuous Integration
+
+- Measure test coverage and publish it as a badge from main
+  ([`a82bed8`](https://github.com/bartei/drdro-software-f4/commit/a82bed86f80ad47ad66ead7f705a5518e88ff571))
+
+### Documentation
+
+- Add stable release, tests and coverage badges to the README
+  ([`c0f4a85`](https://github.com/bartei/drdro-software-f4/commit/c0f4a85a4810e54562197f8f95cdefa2a58648b4))
+
+
 ## v1.9.1 (2026-12-25)
 
 
