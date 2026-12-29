@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.9.3 (2026-12-29)
+
+### Bug Fixes
+
+- **home**: Define distanceToGo as target minus reading
+  ([`840a4d3`](https://github.com/bartei/drdro-software-f4/commit/840a4d3b06fb28eeffd29ddce863cb0ea621997b))
+
+
 ## v1.9.2 (2026-12-29)
 
 ### Bug Fixes
