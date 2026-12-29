@@ -38,8 +38,10 @@ def test_inactive_is_never_on_target():
 
 
 def test_offset_side_matches_sign():
-    assert _aid(0.25).direction == 1     # positive offset -> bar to the right
-    assert _aid(-0.5).direction == -1    # negative offset -> bar to the left
+    # value is target - reading: +0.25 means axis is 0.25 below target (bar left),
+    # -0.5 means axis is 0.5 past target (bar right).
+    assert _aid(0.25).direction == -1
+    assert _aid(-0.5).direction == 1
 
 
 def test_fraction_scales_and_clamps():
